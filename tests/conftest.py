@@ -22,6 +22,7 @@ def engine():
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", url)
+        mp.setenv("JWT_SECRET_KEY", "test-secret")
         command.upgrade(Config("alembic.ini"), "head")
 
     engine = create_engine(url)
@@ -51,3 +52,8 @@ def client(db_session):
     app.dependency_overrides[get_db] = override_get_db
     yield TestClient(app)
     app.dependency_overrides.clear()
+    
+    
+@pytest.fixture(autouse=True)
+def jwt_env(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
