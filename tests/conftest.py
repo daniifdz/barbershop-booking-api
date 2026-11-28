@@ -55,5 +55,7 @@ def client(db_session):
     
     
 @pytest.fixture(autouse=True)
-def jwt_env(monkeypatch):
-    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+def app_env(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-only-for-tests-0123456789")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/test")
+    
