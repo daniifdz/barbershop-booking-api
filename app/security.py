@@ -33,3 +33,5 @@ def decode_access_token(token: str) -> dict:
     return jwt.decode(
         token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
     )
+    
+DUMMY_HASH = hash_password("not-a-real-password")
