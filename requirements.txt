@@ -27,4 +27,4 @@ pwdlib[argon2]==0.4.2
 
 email-validator==2.4.0
 
-PyKWT==2.15.1
+PyJWT==2.15.1
