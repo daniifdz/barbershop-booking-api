@@ -4,8 +4,17 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.schemas.user import UserCreate, UserRead
-from app.security import hash_password
+from app.schemas.user import UserCreate, UserRead, LoginRequest, Token
+
+from app.security import (
+    DUMMY_HASH,
+    create_access_token,
+    hash_password,
+    verify_password,
+)
+
+from sqlalchemy import select
+
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -31,3 +40,23 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
         )
     db.refresh(user)
     return user
+
+
+@router.post("/login", response_model=Token)
+def login(data:LoginRequest, db: Session = Depends(get_db)):
+    email = data.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == email))
+    
+    password_hash = user.password_hash if user else DUMMY_HASH
+    #ataque de temporización
+    password_ok = verify_password(data.password, password_hash)
+
+    if user is None or not password_ok:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return Token(access_token=create_access_token(user.id))
+    
