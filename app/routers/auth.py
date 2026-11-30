@@ -6,6 +6,8 @@ from app.database import get_db
 from app.models import User
 from app.schemas.user import UserCreate, UserRead, LoginRequest, Token
 
+from app.dependencies import get_current_user
+
 from app.security import (
     DUMMY_HASH,
     create_access_token,
@@ -60,3 +62,7 @@ def login(data:LoginRequest, db: Session = Depends(get_db)):
 
     return Token(access_token=create_access_token(user.id))
     
+    
+@router.get("/me", response_model=UserRead)
+def read_me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
