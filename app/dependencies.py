@@ -33,3 +33,16 @@ def get_current_user(
     if user is None:
         raise _unauthorized()
     return user
+
+def require_roles(*roles: str):
+    allowed = {*roles, "admin"}
+
+    def checker(current_user: User = Depends(get_current_user)) -> User:
+        if current_user.role not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="not enough permissions",
+            )
+        return current_user
+
+    return checker
