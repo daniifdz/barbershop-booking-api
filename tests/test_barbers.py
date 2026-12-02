@@ -2,31 +2,12 @@ from sqlalchemy import update
 
 from app.models import User, Barber
 
+from tests.helpers import auth_headers, create_user
+
 import pytest
 
+
 PASSWORD = "mi-clave-de-prueba-123"
-
-
-def create_user(client, db_session, email: str, role: str = "client") -> int:
-    response = client.post(
-        "/auth/register",
-        json={
-            "email": email,
-            "password": PASSWORD,
-            "full_name": "Test User",
-            "phone": "600123456",
-        },
-    )
-    user_id = response.json()["id"]
-    if role != "client":
-        db_session.execute(update(User).where(User.id == user_id).values(role=role))
-        db_session.commit()
-    return user_id
-
-
-def auth_headers(client, email: str) -> dict:
-    response = client.post("/auth/login", json={"email": email, "password": PASSWORD})
-    return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
 def test_admin_creates_barber_and_promotes_user(client, db_session):
