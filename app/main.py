@@ -4,11 +4,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.routers import auth, services
+from app.routers import auth, services, barbers
 
 app = FastAPI()
 app.include_router(auth.router)
 app.include_router(services.router)
+app.include_router(barbers.router)
 
 @app.get("/health")
 def health():
