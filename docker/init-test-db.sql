@@ -1,0 +1,1 @@
+CREATE DATABASE barbershop_test;
