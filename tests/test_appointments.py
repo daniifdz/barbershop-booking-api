@@ -1,9 +1,10 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import update
+import pytest
+from sqlalchemy import select, update
 
-from app.models import Barber, Service
+from app.models import Appointment, Barber, Service, User
 from tests.helpers import auth_headers, create_barber, create_user
 
 
@@ -179,3 +180,71 @@ def test_weekday_is_taken_from_shop_timezone(client, db_session):
 
     assert response.status_code == 201
     assert response.json()["status"] == "confirmed"
+
+
+def setup_bookable(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [make_day(0, "09:00", "18:00")])
+    return make_body(barber_id, service.id), headers
+
+
+def test_overlap_with_another_client_returns_409(client, db_session):
+    body, headers = setup_bookable(client, db_session)
+    create_user(client, db_session, "otro@example.com")
+    other_headers = auth_headers(client, "otro@example.com")
+    first = client.post("/appointments", json=body, headers=headers)
+    assert first.status_code == 201
+
+    response = client.post("/appointments", json=body, headers=other_headers)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "slot already taken"
+
+
+def test_consecutive_appointments_are_allowed(client, db_session):
+    body, headers = setup_bookable(client, db_session)
+    next_body = {**body, "starts_at": "2030-01-07T10:30:00+00:00"}
+
+    first = client.post("/appointments", json=body, headers=headers)
+    second = client.post("/appointments", json=next_body, headers=headers)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert datetime.fromisoformat(first.json()["ends_at"]) == datetime.fromisoformat(
+        second.json()["starts_at"]
+    )
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("ends_at", "2030-01-07T10:30:00+00:00"),
+        ("status", "confirmed"),
+        ("user_id", 1),
+    ],
+)
+def test_server_managed_field_returns_422(client, db_session, field, value):
+    body, headers = setup_bookable(client, db_session)
+    body[field] = value
+
+    response = client.post("/appointments", json=body, headers=headers)
+
+    assert response.status_code == 422
+    error = response.json()["detail"][0]
+    assert error["type"] == "extra_forbidden"
+    assert error["loc"] == ["body", field]
+
+
+def test_appointment_belongs_to_authenticated_user(client, db_session):
+    body, headers = setup_bookable(client, db_session)
+    client_id = db_session.scalar(
+        select(User.id).where(User.email == "cliente@example.com")
+    )
+
+    response = client.post("/appointments", json=body, headers=headers)
+
+    assert response.status_code == 201
+    db_session.expire_all()
+    appointment = db_session.get(Appointment, response.json()["id"])
+    assert appointment.user_id == client_id
