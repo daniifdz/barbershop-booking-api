@@ -1,0 +1,53 @@
+from datetime import date, datetime, time, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.booking import available_slots
+from app.config import SHOP_TIMEZONE
+from app.database import get_db
+from app.models import Appointment, Barber, BarberSchedule, Service
+from app.schemas.availability import AvailabilityRead
+
+router = APIRouter(prefix="/barbers", tags=["availability"])
+
+
+@router.get("/{barber_id}/availability", response_model=AvailabilityRead)
+def get_availability(
+    barber_id: int,
+    service_id: int,
+    day: date = Query(alias="date", ge=date(2000, 1, 1), le=date(2100, 12, 31)),
+    db: Session = Depends(get_db),
+):
+    barber = db.get(Barber, barber_id)
+    if barber is None or not barber.active:
+        raise HTTPException(status_code=404, detail="barber not found")
+
+    service = db.get(Service, service_id)
+    if service is None or not service.active:
+        raise HTTPException(status_code=404, detail="service not found")
+
+    schedule = db.scalar(
+        select(BarberSchedule).where(
+            BarberSchedule.barber_id == barber.id,
+            BarberSchedule.weekday == day.weekday(),
+        )
+    )
+
+    day_start = datetime.combine(day, time.min, SHOP_TIMEZONE)
+    day_end = datetime.combine(day, time.max, SHOP_TIMEZONE)
+    appointments = db.scalars(
+        select(Appointment).where(
+            Appointment.barber_id == barber.id,
+            Appointment.status == "confirmed",
+            Appointment.starts_at < day_end,
+            Appointment.ends_at > day_start,
+        )
+    )
+    busy = [(item.starts_at, item.ends_at) for item in appointments]
+
+    slots = available_slots(
+        schedule, busy, service.duration_minutes, day, datetime.now(timezone.utc)
+    )
+    return AvailabilityRead(date=day, service_id=service.id, slots=slots)
