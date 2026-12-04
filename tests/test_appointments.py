@@ -44,6 +44,7 @@ def test_unknown_barber_returns_404(client, db_session):
     )
 
     assert response.status_code == 404
+    assert response.json()["detail"] == "barber not found"
 
 
 def test_inactive_barber_returns_404(client, db_session):
@@ -59,6 +60,7 @@ def test_inactive_barber_returns_404(client, db_session):
     )
 
     assert response.status_code == 404
+    assert response.json()["detail"] == "barber not found"
 
 
 def test_unknown_service_returns_404(client, db_session):
@@ -69,7 +71,7 @@ def test_unknown_service_returns_404(client, db_session):
     )
 
     assert response.status_code == 404
-
+    assert response.json()["detail"] == "service not found"
 
 def test_inactive_service_returns_404(client, db_session):
     barber_id, headers = setup_barber_and_client(client, db_session)
@@ -80,7 +82,7 @@ def test_inactive_service_returns_404(client, db_session):
     )
 
     assert response.status_code == 404
-
+    assert response.json()["detail"] == "service not found"
 
 def test_no_token_returns_401(client):
     response = client.post("/appointments", json=make_body(1, 1))
