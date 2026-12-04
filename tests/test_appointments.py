@@ -1,38 +1,18 @@
 from datetime import datetime
-from decimal import Decimal
 
 import pytest
 from sqlalchemy import select, update
 
-from app.models import Appointment, Barber, Service, User
-from tests.helpers import auth_headers, create_barber, create_user
-
-
-def make_body(barber_id, service_id):
-    return {
-        "barber_id": barber_id,
-        "service_id": service_id,
-        "starts_at": "2030-01-07T10:00:00+00:00",
-    }
-
-
-def make_service(db_session, active=True):
-    service = Service(
-        name="Corte", duration_minutes=30, price=Decimal("10.00"), active=active
-    )
-    db_session.add(service)
-    db_session.commit()
-    return service
-
-
-def setup_barber_and_client(client, db_session):
-    create_user(client, db_session, "admin@example.com", role="admin")
-    admin_headers = auth_headers(client, "admin@example.com")
-    barber_user_id = create_user(client, db_session, "pedro@example.com")
-    barber_id = create_barber(client, admin_headers, barber_user_id, "Pedro")
-    create_user(client, db_session, "cliente@example.com")
-    client_headers = auth_headers(client, "cliente@example.com")
-    return barber_id, client_headers
+from app.models import Appointment, Barber, User
+from tests.helpers import (
+    auth_headers,
+    create_user,
+    make_body,
+    make_day,
+    make_service,
+    set_schedule,
+    setup_barber_and_client,
+)
 
 
 def test_unknown_barber_returns_404(client, db_session):
@@ -100,18 +80,6 @@ def test_past_appointment_returns_422(client, db_session):
 
     assert response.status_code == 422
     assert response.json()["detail"] == "appointment must be in the future"
-
-
-def set_schedule(client, barber_id, days):
-    admin_headers = auth_headers(client, "admin@example.com")
-    response = client.put(
-        f"/barbers/{barber_id}/schedule", json={"days": days}, headers=admin_headers
-    )
-    assert response.status_code == 200
-
-
-def make_day(weekday, start_time, end_time):
-    return {"weekday": weekday, "start_time": start_time, "end_time": end_time}
 
 
 def test_barber_without_schedule_returns_422(client, db_session):

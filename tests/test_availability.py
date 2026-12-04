@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import update
 
 from app.models import Appointment, Barber
-from tests.test_appointments import (
+from tests.helpers import (
     make_body,
     make_day,
     make_service,
