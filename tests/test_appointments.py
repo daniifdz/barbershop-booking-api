@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import update
@@ -96,3 +97,85 @@ def test_past_appointment_returns_422(client, db_session):
 
     assert response.status_code == 422
     assert response.json()["detail"] == "appointment must be in the future"
+
+
+def set_schedule(client, barber_id, days):
+    admin_headers = auth_headers(client, "admin@example.com")
+    response = client.put(
+        f"/barbers/{barber_id}/schedule", json={"days": days}, headers=admin_headers
+    )
+    assert response.status_code == 200
+
+
+def make_day(weekday, start_time, end_time):
+    return {"weekday": weekday, "start_time": start_time, "end_time": end_time}
+
+
+def test_barber_without_schedule_returns_422(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [])
+
+    response = client.post(
+        "/appointments", json=make_body(barber_id, service.id), headers=headers
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "outside barber schedule"
+
+
+def test_day_without_schedule_returns_422(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [make_day(1, "09:00", "18:00")])
+
+    response = client.post(
+        "/appointments", json=make_body(barber_id, service.id), headers=headers
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "outside barber schedule"
+
+
+def test_outside_working_hours_returns_422(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [make_day(0, "12:00", "18:00")])
+
+    response = client.post(
+        "/appointments", json=make_body(barber_id, service.id), headers=headers
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "outside barber schedule"
+
+
+def test_create_appointment_returns_201(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [make_day(0, "09:00", "18:00")])
+
+    response = client.post(
+        "/appointments", json=make_body(barber_id, service.id), headers=headers
+    )
+
+    assert response.status_code == 201
+    appointment = response.json()
+    assert datetime.fromisoformat(appointment["ends_at"]) == datetime.fromisoformat(
+        "2030-01-07T10:30:00+00:00"
+    )
+    assert appointment["status"] == "confirmed"
+
+
+def test_weekday_is_taken_from_shop_timezone(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [make_day(0, "00:00", "08:00")])
+    body = make_body(barber_id, service.id)
+    # domingo en UTC, lunes a las 00:30 en Madrid
+    body["starts_at"] = "2030-01-06T23:30:00+00:00"
+
+    response = client.post("/appointments", json=body, headers=headers)
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "confirmed"
