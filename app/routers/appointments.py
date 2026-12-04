@@ -2,13 +2,14 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.booking import fits_in_schedule
 from app.config import SHOP_TIMEZONE
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models import Barber, BarberSchedule, Service, User
+from app.models import Appointment, Barber, BarberSchedule, Service, User
 from app.schemas.appointment import AppointmentCreate, AppointmentRead
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
@@ -48,4 +49,20 @@ def create_appointment(
     if not fits_in_schedule(data.starts_at, ends_at, schedule):
         raise HTTPException(status_code=422, detail="outside barber schedule")
 
-    # Paso 6: viene después
+    # Paso 6: guardar; la exclusion constraint de la base de datos impide los solapes
+    appointment = Appointment(
+        user_id=current_user.id,
+        barber_id=barber.id,
+        service_id=service.id,
+        starts_at=data.starts_at,
+        ends_at=ends_at,
+        status="confirmed",
+    )
+    db.add(appointment)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="slot already taken")
+
+    return appointment
