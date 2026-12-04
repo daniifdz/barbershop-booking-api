@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -25,4 +27,11 @@ def create_appointment(
     if service is None or not service.active:
         raise HTTPException(status_code=404, detail="service not found")
 
-    # Pasos 3 a 6: vienen después
+    # Paso 3: no en el pasado
+    if data.starts_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=422, detail="appointment must be in the future")
+
+    # Paso 4: fin de la cita
+    ends_at = data.starts_at + timedelta(minutes=service.duration_minutes)
+
+    # Pasos 5 y 6: vienen después
