@@ -61,8 +61,10 @@ def create_appointment(
     db.add(appointment)
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as error:
         db.rollback()
+        if error.orig.diag.constraint_name != "appointments_no_overlap":
+            raise
         raise HTTPException(status_code=409, detail="slot already taken")
 
     return appointment
