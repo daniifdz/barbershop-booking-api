@@ -108,3 +108,10 @@ def make_appointment(
     db_session.add(appointment)
     db_session.commit()
     return appointment
+
+
+def get_appointment_status(db_session, appointment_id: int) -> str:
+    db_session.rollback()
+    return db_session.scalar(
+        select(Appointment.status).where(Appointment.id == appointment_id)
+    )
