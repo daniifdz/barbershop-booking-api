@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timezone
 
 import pytest
 
-from app.booking import available_slots, fits_in_schedule
+from app.booking import available_slots, can_manage_appointment, fits_in_schedule
 from app.config import SHOP_TIMEZONE
 from app.models import BarberSchedule
 
@@ -100,3 +100,25 @@ def test_past_slots_are_omitted():
     slots = available_slots(schedule, [], 30, MONDAY, now=madrid(9, 30))
 
     assert slots == [madrid(10, 0), madrid(10, 30)]
+
+
+CLIENT_ID = 1
+BARBER_USER_ID = 2
+OTHER_ID = 3
+
+
+@pytest.mark.parametrize(
+    "role, user_id, expected",
+    [
+        ("client", CLIENT_ID, True),
+        ("client", OTHER_ID, False),
+        ("barber", BARBER_USER_ID, True),
+        ("barber", OTHER_ID, False),
+        ("admin", OTHER_ID, True),
+    ],
+    ids=["owner", "other-client", "own-barber", "other-barber", "admin"],
+)
+def test_can_manage_appointment(role, user_id, expected):
+    result = can_manage_appointment(role, user_id, CLIENT_ID, BARBER_USER_ID)
+
+    assert result is expected
