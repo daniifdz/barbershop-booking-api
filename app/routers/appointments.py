@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.booking import fits_in_schedule
+from app.booking import can_manage_appointment, fits_in_schedule
 from app.config import SHOP_TIMEZONE
 from app.database import get_db
 from app.dependencies import get_current_user
@@ -81,3 +81,30 @@ def list_my_appointments(
         .order_by(Appointment.starts_at)
     )
     return list(db.scalars(query))
+
+
+@router.post("/{appointment_id}/cancel", response_model=AppointmentRead)
+def cancel_appointment(
+    appointment_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Appointment:
+    not_found = HTTPException(status_code=404, detail="appointment not found")
+    appointment = db.get(Appointment, appointment_id)
+    if appointment is None:
+        raise not_found
+
+    barber = db.get(Barber, appointment.barber_id)
+    if not can_manage_appointment(
+        current_user.role, current_user.id, appointment.user_id, barber.user_id
+    ):
+        raise not_found
+
+    if appointment.status == "cancelled":
+        raise HTTPException(status_code=409, detail="appointment already cancelled")
+    if appointment.starts_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=409, detail="appointment already started")
+
+    appointment.status = "cancelled"
+    db.commit()
+    return appointment
