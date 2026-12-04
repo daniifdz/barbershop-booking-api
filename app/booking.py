@@ -53,3 +53,9 @@ def available_slots(
         starts_at += timedelta(minutes=SLOT_STEP_MINUTES)
 
     return slots
+
+
+def can_manage_appointment(
+    role: str, user_id: int, appointment_user_id: int, barber_user_id: int
+) -> bool:
+    return role == "admin" or user_id in (appointment_user_id, barber_user_id)
