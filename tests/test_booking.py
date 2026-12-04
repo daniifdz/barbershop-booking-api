@@ -1,8 +1,8 @@
-from datetime import datetime, time, timezone
+from datetime import date, datetime, time, timezone
 
 import pytest
 
-from app.booking import fits_in_schedule
+from app.booking import available_slots, fits_in_schedule
 from app.config import SHOP_TIMEZONE
 from app.models import BarberSchedule
 
@@ -47,3 +47,56 @@ def test_appointment_crossing_midnight_does_not_fit():
     starts = madrid(23, 45)
     ends = madrid(0, 15, day=8)
     assert fits_in_schedule(starts, ends, schedule) is False
+
+
+MONDAY = date(2030, 1, 7)
+BEFORE_MONDAY = datetime(2030, 1, 1, tzinfo=timezone.utc)
+
+
+def test_no_schedule_means_no_slots():
+    slots = available_slots(None, [], 30, MONDAY, BEFORE_MONDAY)
+
+    assert slots == []
+
+
+def test_free_day_offers_every_slot_in_utc():
+    schedule = make_schedule(end=time(11, 0))
+
+    slots = available_slots(schedule, [], 30, MONDAY, BEFORE_MONDAY)
+
+    assert slots == [madrid(9, 0), madrid(9, 30), madrid(10, 0), madrid(10, 30)]
+    assert all(slot.tzinfo == timezone.utc for slot in slots)
+
+
+def test_appointment_removes_overlapping_slot():
+    schedule = make_schedule(end=time(11, 0))
+    busy = [(madrid(9, 30), madrid(10, 0))]
+
+    slots = available_slots(schedule, busy, 30, MONDAY, BEFORE_MONDAY)
+
+    assert slots == [madrid(9, 0), madrid(10, 0), madrid(10, 30)]
+
+
+def test_consecutive_appointment_does_not_block():
+    schedule = make_schedule(start=time(10, 0), end=time(11, 30))
+    busy = [(madrid(10, 0), madrid(10, 30)), (madrid(11, 0), madrid(11, 30))]
+
+    slots = available_slots(schedule, busy, 30, MONDAY, BEFORE_MONDAY)
+
+    assert slots == [madrid(10, 30)]
+
+
+def test_slot_that_does_not_fit_before_closing_is_not_offered():
+    schedule = make_schedule(end=time(11, 0))
+
+    slots = available_slots(schedule, [], 45, MONDAY, BEFORE_MONDAY)
+
+    assert slots == [madrid(9, 0), madrid(9, 30), madrid(10, 0)]
+
+
+def test_past_slots_are_omitted():
+    schedule = make_schedule(end=time(11, 0))
+
+    slots = available_slots(schedule, [], 30, MONDAY, now=madrid(9, 30))
+
+    assert slots == [madrid(10, 0), madrid(10, 30)]
