@@ -84,3 +84,15 @@ def test_no_token_returns_401(client):
     response = client.post("/appointments", json=make_body(1, 1))
 
     assert response.status_code == 401
+
+
+def test_past_appointment_returns_422(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    body = make_body(barber_id, service.id)
+    body["starts_at"] = "2020-01-06T10:00:00+00:00"
+
+    response = client.post("/appointments", json=body, headers=headers)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "appointment must be in the future"
