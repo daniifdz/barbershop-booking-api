@@ -1,11 +1,14 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.booking import fits_in_schedule
+from app.config import SHOP_TIMEZONE
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models import Barber, Service, User
+from app.models import Barber, BarberSchedule, Service, User
 from app.schemas.appointment import AppointmentCreate, AppointmentRead
 
 router = APIRouter(prefix="/appointments", tags=["appointments"])
@@ -34,4 +37,15 @@ def create_appointment(
     # Paso 4: fin de la cita
     ends_at = data.starts_at + timedelta(minutes=service.duration_minutes)
 
-    # Pasos 5 y 6: vienen después
+    # Paso 5: dentro del horario del barbero (el día se calcula en hora local)
+    weekday = data.starts_at.astimezone(SHOP_TIMEZONE).weekday()
+    schedule = db.scalar(
+        select(BarberSchedule).where(
+            BarberSchedule.barber_id == barber.id,
+            BarberSchedule.weekday == weekday,
+        )
+    )
+    if not fits_in_schedule(data.starts_at, ends_at, schedule):
+        raise HTTPException(status_code=422, detail="outside barber schedule")
+
+    # Paso 6: viene después
