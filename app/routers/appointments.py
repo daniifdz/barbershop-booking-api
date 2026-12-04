@@ -68,3 +68,16 @@ def create_appointment(
         raise HTTPException(status_code=409, detail="slot already taken")
 
     return appointment
+
+
+@router.get("/me", response_model=list[AppointmentRead])
+def list_my_appointments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[Appointment]:
+    query = (
+        select(Appointment)
+        .where(Appointment.user_id == current_user.id)
+        .order_by(Appointment.starts_at)
+    )
+    return list(db.scalars(query))
