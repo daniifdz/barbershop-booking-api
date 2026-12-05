@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, String, ForeignKey, DateTime
+from sqlalchemy import CheckConstraint, String, ForeignKey, DateTime, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base
 
@@ -11,6 +11,7 @@ class Appointment(Base):
     __table_args__= (
         CheckConstraint("status IN ('confirmed', 'cancelled')", name="ck_appointments_status_valid"),
         CheckConstraint("ends_at > starts_at", name="ck_appointments_ends_after_starts"),
+        Index("ix_appointments_user_id_starts_at", "user_id", "starts_at"),
     )
     
     
