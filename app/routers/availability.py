@@ -10,13 +10,16 @@ from app.database import get_db
 from app.models import Appointment, Barber, BarberSchedule, Service
 from app.schemas.availability import AvailabilityRead
 
+from app.ids import PathId, QueryId
+
+
 router = APIRouter(prefix="/barbers", tags=["availability"])
 
 
 @router.get("/{barber_id}/availability", response_model=AvailabilityRead)
 def get_availability(
-    barber_id: int,
-    service_id: int,
+    barber_id: PathId,
+    service_id: QueryId,
     day: date = Query(alias="date", ge=date(2000, 1, 1), le=date(2100, 12, 31)),
     db: Session = Depends(get_db),
 ):
