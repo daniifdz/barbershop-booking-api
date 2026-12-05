@@ -5,13 +5,14 @@ from app.database import get_db
 from app.dependencies import require_roles
 from app.models import Barber, BarberSchedule, User
 from app.schemas.schedule import ScheduleDayRead, ScheduleUpdate
+from app.ids import PathId
 
 router = APIRouter(prefix="/barbers", tags=["schedule"])
 
 
 @router.put("/{barber_id}/schedule", response_model=list[ScheduleDayRead])
 def update_schedule(
-    barber_id: int,
+    barber_id: PathId,
     data: ScheduleUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("barber")),
@@ -35,7 +36,7 @@ def update_schedule(
     return rows
 
 @router.get("/{barber_id}/schedule", response_model=list[ScheduleDayRead])
-def get_schedule(barber_id: int, db: Session = Depends(get_db)) -> list[BarberSchedule]:
+def get_schedule(barber_id: PathId, db: Session = Depends(get_db)) -> list[BarberSchedule]:
     barber = db.get(Barber, barber_id)
     if barber is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "barber not found")

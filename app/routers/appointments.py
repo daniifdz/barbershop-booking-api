@@ -12,6 +12,9 @@ from app.dependencies import get_current_user
 from app.models import Appointment, Barber, BarberSchedule, Service, User
 from app.schemas.appointment import AppointmentCreate, AppointmentRead
 
+from app.ids import PathId
+
+
 router = APIRouter(prefix="/appointments", tags=["appointments"])
 
 
@@ -85,7 +88,7 @@ def list_my_appointments(
 
 @router.post("/{appointment_id}/cancel", response_model=AppointmentRead)
 def cancel_appointment(
-    appointment_id: int,
+    appointment_id: PathId,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> Appointment:
