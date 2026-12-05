@@ -1,8 +1,9 @@
+from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 
-from app.models import Service, User
+from app.models import Appointment, Service, User
 
 PASSWORD = "mi-clave-de-prueba-123"
 
@@ -74,3 +75,43 @@ def set_schedule(client, barber_id, days):
 
 def make_day(weekday, start_time, end_time):
     return {"weekday": weekday, "start_time": start_time, "end_time": end_time}
+
+
+def get_user_id(db_session, email: str) -> int:
+    return db_session.scalar(select(User.id).where(User.email == email))
+
+
+def setup_client_context(client, db_session):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    client_id = get_user_id(db_session, "cliente@example.com")
+    return client_id, barber_id, service.id, headers
+
+
+def make_appointment(
+    db_session,
+    user_id,
+    barber_id,
+    service_id,
+    starts_at="2030-01-07T10:00:00+00:00",
+    status="confirmed",
+):
+    start = datetime.fromisoformat(starts_at)
+    appointment = Appointment(
+        user_id=user_id,
+        barber_id=barber_id,
+        service_id=service_id,
+        starts_at=start,
+        ends_at=start + timedelta(minutes=30),
+        status=status,
+    )
+    db_session.add(appointment)
+    db_session.commit()
+    return appointment
+
+
+def get_appointment_status(db_session, appointment_id: int) -> str:
+    db_session.rollback()
+    return db_session.scalar(
+        select(Appointment.status).where(Appointment.id == appointment_id)
+    )
