@@ -1,9 +1,9 @@
 from pydantic import BaseModel, ConfigDict, Field
-
+from app.ids import BodyId
 class BarberCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    user_id:int = Field(gt=0)
+    user_id: BodyId
     display_name:str = Field(min_length=1, max_length=100)
     
     

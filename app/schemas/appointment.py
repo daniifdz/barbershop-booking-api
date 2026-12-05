@@ -1,12 +1,12 @@
-from pydantic import BaseModel, ConfigDict, Field, AwareDatetime
-
+from pydantic import BaseModel, ConfigDict, AwareDatetime
+from app.ids import BodyId
 
 class AppointmentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    barber_id:int = Field(gt=0)
-    service_id:int = Field(gt=0)
-    starts_at:AwareDatetime
+    barber_id: BodyId
+    service_id: BodyId
+    starts_at: AwareDatetime
     
     
 class AppointmentRead(BaseModel):
