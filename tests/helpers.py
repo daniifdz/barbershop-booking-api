@@ -46,9 +46,9 @@ def make_body(barber_id, service_id):
     }
 
 
-def make_service(db_session, active=True):
+def make_service(db_session, active=True, name="Corte"):
     service = Service(
-        name="Corte", duration_minutes=30, price=Decimal("10.00"), active=active
+        name=name, duration_minutes=30, price=Decimal("10.00"), active=active
     )
     db_session.add(service)
     db_session.commit()

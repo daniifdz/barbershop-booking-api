@@ -1,6 +1,6 @@
 import pytest
 
-from tests.helpers import auth_headers, create_user
+from tests.helpers import auth_headers, create_user, make_service
 
 SERVICE = {"name": "Corte", "duration_minutes": 30, "price": "10.00"}
 
@@ -53,3 +53,39 @@ def test_create_service_with_invalid_data_returns_422(client, db_session, payloa
     )
 
     assert response.status_code == 422
+    
+    
+def test_list_services_returns_only_active_and_is_public(client, db_session):
+    # Preparar
+    make_service(db_session, name="Corte")
+    make_service(db_session, name="Barba", active=False)
+
+    # Actuar
+    response = client.get("/services")
+
+    # Comprobar
+    assert response.status_code == 200
+    names = [service["name"] for service in response.json()]
+    assert names == ["Corte"]
+
+
+def test_list_services_is_ordered_by_name(client, db_session):
+    # Preparar
+    make_service(db_session, name="Corte")
+    make_service(db_session, name="Barba")
+
+    # Actuar
+    response = client.get("/services")
+
+    # Comprobar
+    names = [service["name"] for service in response.json()]
+    assert names == ["Barba", "Corte"]
+
+
+def test_list_services_empty(client):
+    # Actuar
+    response = client.get("/services")
+
+    # Comprobar
+    assert response.status_code == 200
+    assert response.json() == []
