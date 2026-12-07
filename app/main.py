@@ -3,10 +3,23 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.logging_config import setup_logging
+from app.middleware import request_id_middleware
+
+
 from app.database import get_db
 from app.routers import auth, services, barbers, schedule, appointments, availability
 
+from app.errors import unhandled_exception_handler
+
 app = FastAPI()
+
+setup_logging()
+app.middleware("http")(request_id_middleware)
+app.add_exception_handler(Exception, unhandled_exception_handler)
+
+
+
 app.include_router(auth.router)
 app.include_router(services.router)
 app.include_router(barbers.router)
