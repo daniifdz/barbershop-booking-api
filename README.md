@@ -2,9 +2,27 @@
 
 [![CI](https://github.com/daniifdz/barbershop-booking-api/actions/workflows/ci.yml/badge.svg)](https://github.com/daniifdz/barbershop-booking-api/actions/workflows/ci.yml)
 
-🇬🇧 [English](README.md)
-
 API REST para la reserva de citas en una barbería. Construida con FastAPI y PostgreSQL, contenerizada con Docker, probada con pytest y verificada en cada push con GitHub Actions.
+
+## Demo en vivo
+
+**Documentación de la API (Swagger UI):** https://barbershop-booking-api-3ogu.onrender.com/docs
+
+Prueba el flujo completo de reserva en un par de minutos:
+
+1. `POST /auth/register`: crea un cliente de demo (con un email inventado).
+2. `POST /auth/login`: copia el `access_token`.
+3. Pulsa **Authorize** y pega el token.
+4. `GET /services`: consulta los servicios disponibles.
+5. `GET /barbers/1/availability`: usa `service_id=1` y una fecha futura de lunes a viernes como `date`.
+6. `POST /appointments`: reserva uno de los huecos devueltos.
+
+Notas:
+
+- **Arranque en frío:** corre en planes gratuitos (Render + Neon). Tras 15 minutos sin uso se duerme, así que la primera petición puede tardar hasta un minuto.
+- **Las horas están en UTC.** El barbero de demo trabaja de lunes a viernes de 10:00 a 20:00 (hora de Madrid), así que en invierno los huecos empiezan a las `09:00Z`.
+- La cuenta de administrador es privada. Cualquiera puede registrarse, pero los usuarios registrados son siempre clientes.
+- Solo datos de demo. Por favor, no introduzcas información personal real.
 
 ## Funcionalidades
 
