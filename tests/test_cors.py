@@ -67,3 +67,9 @@ def test_cors_origins_rejects_wildcard(monkeypatch):
 
     with pytest.raises(ValueError):
         get_cors_origins()
+
+
+def test_cors_origins_strip_trailing_slash(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "https://a.example.com/, https://b.example.com")
+
+    assert get_cors_origins() == ["https://a.example.com", "https://b.example.com"]
