@@ -64,6 +64,16 @@ El seed crea un administrador con los valores `ADMIN_EMAIL` y `ADMIN_PASSWORD` d
 3. `GET /barbers` y `GET /barbers/{id}/availability` para encontrar un hueco libre.
 4. `POST /appointments` para reservarlo, `GET /appointments/me` para verlo y `POST /appointments/{id}/cancel` para cancelarlo.
 
+## Configuración / Configuration
+
+**Español.** La API se configura con variables de entorno (plantilla en `.env.example`). `CORS_ORIGINS` es una lista de orígenes separados por comas que pueden llamar a la API desde un navegador. Por defecto: `http://localhost:5173,http://localhost:4173` (desarrollo). Nunca se admite `*`. Solo se permiten los métodos `GET`, `POST` y `OPTIONS`, las cabeceras `Authorization` y `Content-Type`, y no se envían credenciales (la autenticación es por token Bearer). La cabecera `X-Request-ID` queda expuesta al navegador.
+
+```bash
+CORS_ORIGINS=https://mi-frontend.example.com,http://localhost:5173
+```
+
+**English.** The API is configured through environment variables (template in `.env.example`). `CORS_ORIGINS` is a comma-separated list of origins allowed to call the API from a browser. Default: `http://localhost:5173,http://localhost:4173` (development). `*` is never accepted. Only `GET`, `POST` and `OPTIONS` methods and the `Authorization` and `Content-Type` headers are allowed, and credentials are not sent (auth uses Bearer tokens). The `X-Request-ID` header is exposed to the browser.
+
 ## Resumen de la API
 
 | Método | Ruta                         | Acceso                    | Descripción                               |
