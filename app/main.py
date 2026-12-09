@@ -1,8 +1,10 @@
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.config import get_cors_origins
 from app.logging_config import setup_logging
 from app.middleware import request_id_middleware
 
@@ -17,6 +19,15 @@ app = FastAPI()
 setup_logging()
 app.middleware("http")(request_id_middleware)
 app.add_exception_handler(Exception, unhandled_exception_handler)
+# Added last so it is the outermost middleware and also covers error responses.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_cors_origins(),
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    allow_credentials=False,
+    expose_headers=["X-Request-ID"],
+)
 
 
 
