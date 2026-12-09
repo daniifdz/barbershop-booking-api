@@ -3,6 +3,7 @@ import logging
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+from app.config import get_cors_origins
 from app.logging_config import request_id_var
 
 logger = logging.getLogger("app.errors")
@@ -14,8 +15,17 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     logger.exception(
         "unhandled error on %s %s", request.method, request.url.path, exc_info=exc
     )
+    headers = {"X-Request-ID": request_id}
+    # Starlette runs this handler in ServerErrorMiddleware, outside CORSMiddleware,
+    # so 500 responses would reach the browser without CORS headers (hiding the
+    # error and the request id). Add them here for allowed origins.
+    origin = request.headers.get("origin")
+    if origin and origin in get_cors_origins():
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Expose-Headers"] = "X-Request-ID"
+        headers["Vary"] = "Origin"
     return JSONResponse(
         status_code=500,
         content={"detail": "internal server error", "request_id": request_id},
-        headers={"X-Request-ID": request_id},
+        headers=headers,
     )

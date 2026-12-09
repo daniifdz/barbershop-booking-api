@@ -73,3 +73,21 @@ def test_cors_origins_strip_trailing_slash(monkeypatch):
     monkeypatch.setenv("CORS_ORIGINS", "https://a.example.com/, https://b.example.com")
 
     assert get_cors_origins() == ["https://a.example.com", "https://b.example.com"]
+
+
+def test_unhandled_error_from_allowed_origin_keeps_cors_headers():
+    def boom():
+        raise RuntimeError("boom")
+
+    app.add_api_route("/_test/boom", boom)
+    try:
+        failing_client = TestClient(app, raise_server_exceptions=False)
+        response = failing_client.get("/_test/boom", headers={"Origin": ALLOWED})
+    finally:
+        app.router.routes.pop()
+
+    assert response.status_code == 500
+    assert response.headers["access-control-allow-origin"] == ALLOWED
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert "x-request-id" in response.headers
+
