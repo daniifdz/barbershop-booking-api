@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -67,7 +67,7 @@ def test_me_with_token_of_deleted_user_returns_401(client, db_session):
 @pytest.mark.parametrize("sub", ["abc", "2147483648"])
 def test_me_with_unusable_sub_returns_401(client, sub):
     token = jwt.encode(
-        {"sub": sub, "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+        {"sub": sub, "exp": datetime.now(UTC) + timedelta(minutes=5)},
         get_settings().jwt_secret_key,
         algorithm="HS256",
     )

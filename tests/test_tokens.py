@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.config import get_settings
 from app.security import create_access_token, decode_access_token
@@ -13,7 +13,7 @@ def sign(payload: dict) -> str:
 
 
 def in_five_minutes() -> datetime:
-    return datetime.now(timezone.utc) + timedelta(minutes=5)
+    return datetime.now(UTC) + timedelta(minutes=5)
 
 
 def test_token_contains_the_user_id():
@@ -50,8 +50,8 @@ def test_token_without_a_required_claim_is_rejected(claim):
 
 
 def test_token_records_when_it_was_issued():
-    before = int(datetime.now(timezone.utc).timestamp())
+    before = int(datetime.now(UTC).timestamp())
 
     payload = decode_access_token(create_access_token(42))
 
-    assert before <= payload["iat"] <= datetime.now(timezone.utc).timestamp()
+    assert before <= payload["iat"] <= datetime.now(UTC).timestamp()

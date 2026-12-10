@@ -45,6 +45,5 @@ def test_app_does_not_start_with_a_weak_jwt_secret(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "change-me")
 
     # Entering the client runs the application startup.
-    with pytest.raises(ValidationError, match="jwt_secret_key"):
-        with TestClient(app):
-            pass
+    with pytest.raises(ValidationError, match="jwt_secret_key"), TestClient(app):
+        pass
