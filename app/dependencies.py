@@ -4,6 +4,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.ids import MAX_ID
 from app.models import User
 from app.security import decode_access_token
 
@@ -28,6 +29,9 @@ def get_current_user(
         payload = decode_access_token(credentials.credentials)
         user_id = int(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
+        raise _unauthorized()
+    # A larger value does not fit the id column and would fail in the database.
+    if user_id > MAX_ID:
         raise _unauthorized()
     user = db.get(User, user_id)
     if user is None:
