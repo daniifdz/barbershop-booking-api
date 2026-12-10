@@ -1,4 +1,9 @@
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
 from app.config import get_settings
+from app.main import app
 
 
 #monkeypatch: herramienta de pytest que cambia una variable de entorno solo durante ese test
@@ -8,3 +13,38 @@ def test_settings_read_database_url(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", url)
     
     assert get_settings().database_url == url
+
+
+@pytest.mark.parametrize("secret", ["short-secret", "x" * 31, "change-me"])
+def test_weak_jwt_secret_is_rejected_without_printing_it(monkeypatch, secret):
+    monkeypatch.setenv("JWT_SECRET_KEY", secret)
+
+    with pytest.raises(ValidationError) as error:
+        get_settings()
+
+    assert "jwt_secret_key" in str(error.value)
+    assert secret not in str(error.value)
+    assert secret not in repr(error.value)
+
+
+def test_jwt_secret_of_32_characters_is_accepted(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "x" * 32)
+
+    assert get_settings().jwt_secret_key == "x" * 32
+
+
+@pytest.mark.parametrize("algorithm", ["none", "HS512", "RS256"])
+def test_jwt_algorithm_other_than_hs256_is_rejected(monkeypatch, algorithm):
+    monkeypatch.setenv("JWT_ALGORITHM", algorithm)
+
+    with pytest.raises(ValidationError, match="jwt_algorithm"):
+        get_settings()
+
+
+def test_app_does_not_start_with_a_weak_jwt_secret(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "change-me")
+
+    # Entering the client runs the application startup.
+    with pytest.raises(ValidationError, match="jwt_secret_key"):
+        with TestClient(app):
+            pass

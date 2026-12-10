@@ -22,7 +22,7 @@ def engine():
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", url)
-        mp.setenv("JWT_SECRET_KEY", "test-secret")
+        mp.setenv("JWT_SECRET_KEY", "test-secret-key-only-for-tests-0123456789")
         command.upgrade(Config("alembic.ini"), "head")
 
     engine = create_engine(url)
