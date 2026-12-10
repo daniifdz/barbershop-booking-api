@@ -1,10 +1,13 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.config import get_cors_origins
+from app.config import get_cors_origins, get_settings
 from app.logging_config import setup_logging
 from app.middleware import request_id_middleware
 
@@ -14,7 +17,13 @@ from app.routers import auth, services, barbers, schedule, appointments, availab
 
 from app.errors import unhandled_exception_handler
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    get_settings()  # Fail at startup, not on the first request, if misconfigured.
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 setup_logging()
 app.middleware("http")(request_id_middleware)
