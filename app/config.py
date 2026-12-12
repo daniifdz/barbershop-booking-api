@@ -10,6 +10,7 @@ SHOP_TIMEZONE = ZoneInfo("Europe/Madrid")
 MIN_JWT_SECRET_LENGTH = 32
 # Placeholder shipped in .env.example.
 TEMPLATE_JWT_SECRET = "change-me"
+DEFAULT_MAX_REQUEST_BODY_BYTES = 16 * 1024
 
 
 class Settings(BaseSettings):
@@ -34,6 +35,16 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     return Settings()
+
+
+def get_max_request_body_bytes() -> int:
+    """Largest accepted request body, from MAX_REQUEST_BODY_BYTES."""
+    raw = os.environ.get("MAX_REQUEST_BODY_BYTES", "").strip()
+    if not raw:
+        return DEFAULT_MAX_REQUEST_BODY_BYTES
+    if not raw.isdecimal() or int(raw) == 0:
+        raise ValueError("MAX_REQUEST_BODY_BYTES must be a positive integer")
+    return int(raw)
 
 
 DEFAULT_CORS_ORIGINS = ["http://localhost:5173", "http://localhost:4173"]
