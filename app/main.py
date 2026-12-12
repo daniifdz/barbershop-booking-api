@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import logging
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -22,7 +23,7 @@ from app.middleware import BodyLimitMiddleware, request_id_middleware
 from app.database import get_db
 from app.routers import auth, services, barbers, schedule, appointments, availability
 
-from app.errors import unhandled_exception_handler
+from app.errors import unhandled_exception_handler, validation_exception_handler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -43,6 +44,7 @@ setup_logging()
 app.add_middleware(BodyLimitMiddleware, max_bytes=get_max_request_body_bytes())
 app.middleware("http")(request_id_middleware)
 app.add_exception_handler(Exception, unhandled_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 # Added last so it is the outermost middleware and also covers error responses.
 app.add_middleware(
     CORSMiddleware,
