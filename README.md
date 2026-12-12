@@ -95,7 +95,7 @@ CORS_ORIGINS=https://mi-frontend.example.com,http://localhost:5173
 | `days` (horario semanal) | 7 elementos |
 | Cuerpo de la petición | 16 384 bytes |
 
-Un campo fuera de rango devuelve `422`. El límite de la contraseña evita que Argon2 gaste CPU y memoria con entradas enormes.
+Un campo fuera de rango devuelve `422`. Las respuestas `422` de validación solo incluyen `type`, `loc` y `msg` por cada error: se omiten `input` y `ctx`, que devolvían lo enviado por el cliente (contraseñas incluidas), aunque `msg` puede citar caracteres o parte del dominio de un email no válido y `loc` el nombre de un campo desconocido. El límite de la contraseña evita que Argon2 gaste CPU y memoria con entradas enormes.
 
 Un cuerpo demasiado grande devuelve `413` con `{"detail": "request body too large"}`, tanto si lo declara `Content-Length` como si llega por trozos. El máximo se cambia con `MAX_REQUEST_BODY_BYTES` (entero positivo, en bytes; por defecto `16384`). Este límite no cubre las cabeceras ni protege de clientes que envían muy despacio.
 
