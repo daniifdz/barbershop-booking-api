@@ -113,3 +113,15 @@ def test_validation_error_keeps_request_id_and_cors_headers(client):
         response.headers["access-control-expose-headers"]
         == "X-Request-ID, Retry-After"
     )
+
+
+def test_password_in_truncated_json_is_not_echoed(client):
+    password = "Zq7#kv"
+
+    response = client.post(
+        "/auth/login",
+        content=b'{"email": "ana@example.com", "password": "Zq7#kv"',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert_rejected_without_value(response, password)
