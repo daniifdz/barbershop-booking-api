@@ -7,9 +7,9 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.config import get_cors_origins, get_settings
+from app.config import get_cors_origins, get_max_request_body_bytes, get_settings
 from app.logging_config import setup_logging
-from app.middleware import request_id_middleware
+from app.middleware import BodyLimitMiddleware, request_id_middleware
 
 
 from app.database import get_db
@@ -26,6 +26,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(lifespan=lifespan)
 
 setup_logging()
+# Added first so it is the innermost middleware: its 413 still gets the request
+# id, the access log line and the CORS headers.
+app.add_middleware(BodyLimitMiddleware, max_bytes=get_max_request_body_bytes())
 app.middleware("http")(request_id_middleware)
 app.add_exception_handler(Exception, unhandled_exception_handler)
 # Added last so it is the outermost middleware and also covers error responses.

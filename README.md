@@ -82,6 +82,25 @@ La API se configura con variables de entorno (plantilla en `.env.example`). `COR
 CORS_ORIGINS=https://mi-frontend.example.com,http://localhost:5173
 ```
 
+## Límites de entrada
+
+| Campo | Límite |
+|---|---|
+| `email` | 254 caracteres |
+| `password` en el registro | entre 8 y 128 caracteres |
+| `password` en el inicio de sesión | 128 caracteres |
+| `full_name`, `name`, `display_name` | entre 1 y 100 caracteres |
+| `phone` | entre 1 y 20 caracteres (no se valida el formato) |
+| `duration_minutes` | entre 1 y 480 |
+| `days` (horario semanal) | 7 elementos |
+| Cuerpo de la petición | 16 384 bytes |
+
+Un campo fuera de rango devuelve `422`. El límite de la contraseña evita que Argon2 gaste CPU y memoria con entradas enormes.
+
+Un cuerpo demasiado grande devuelve `413` con `{"detail": "request body too large"}`, tanto si lo declara `Content-Length` como si llega por trozos. El máximo se cambia con `MAX_REQUEST_BODY_BYTES` (entero positivo, en bytes; por defecto `16384`). Este límite no cubre las cabeceras ni protege de clientes que envían muy despacio.
+
+El seed no comprueba la longitud de `ADMIN_PASSWORD`: usa como máximo 128 caracteres. Con una más larga se crea el administrador, pero no podrá iniciar sesión. Como el seed no modifica un usuario que ya existe, cambiar después `.env` no actualiza su contraseña.
+
 ## Resumen de la API
 
 | Método | Ruta                         | Acceso                    | Descripción                               |
@@ -104,7 +123,7 @@ CORS_ORIGINS=https://mi-frontend.example.com,http://localhost:5173
 ## Decisiones de diseño
 
 - **Tiempo.** Las fechas se guardan y se devuelven en UTC (`timestamptz`). Se rechazan las fechas sin zona horaria. Los horarios se interpretan en la zona horaria de la barbería, `Europe/Madrid`.
-- **Códigos de estado.** `404` para recursos que no existen, `422` para valores que rompen reglas fijas (fechas pasadas, fuera del horario, ids fuera de rango), `409` para conflictos con el estado actual (hueco ocupado, ya cancelada).
+- **Códigos de estado.** `404` para recursos que no existen, `422` para valores que rompen reglas fijas (fechas pasadas, fuera del horario, ids fuera de rango), `409` para conflictos con el estado actual (hueco ocupado, ya cancelada), `413` para cuerpos demasiado grandes.
 - **Autorización a nivel de objeto.** Cada usuario solo accede a sus propias citas. Una cita que no existe y una que no es tuya devuelven el mismo `404`, así que no se pueden sondear ids.
 - **Errores y trazabilidad.** Cada respuesta lleva una cabecera `X-Request-ID` que también aparece en cada línea de log. Los errores inesperados devuelven un `500` genérico con ese id y guardan el detalle en los logs.
 - **Lógica de negocio pura.** Los cálculos de horario y de huecos son funciones simples, probadas con tests unitarios sin base de datos.
