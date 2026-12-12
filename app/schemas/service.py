@@ -6,7 +6,7 @@ class ServiceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     
     name: str= Field(min_length=1, max_length=100)
-    duration_minutes:int = Field(gt=0)
+    duration_minutes:int = Field(gt=0, le=480)
     price: Decimal = Field(ge=0, max_digits=8, decimal_places=2)
     
     
