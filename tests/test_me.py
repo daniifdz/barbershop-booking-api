@@ -1,6 +1,10 @@
+from datetime import UTC, datetime, timedelta
+
+import jwt
 import pytest
 from sqlalchemy import delete
 
+from app.config import get_settings
 from app.models import User
 
 
@@ -59,3 +63,16 @@ def test_me_with_token_of_deleted_user_returns_401(client, db_session):
 
     assert response.status_code == 401
 
+
+@pytest.mark.parametrize("sub", ["abc", "2147483648"])
+def test_me_with_unusable_sub_returns_401(client, sub):
+    token = jwt.encode(
+        {"sub": sub, "exp": datetime.now(UTC) + timedelta(minutes=5)},
+        get_settings().jwt_secret_key,
+        algorithm="HS256",
+    )
+
+    response = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "invalid or missing token"}

@@ -1,15 +1,35 @@
 import os
+from typing import Literal
 
-from pydantic_settings import BaseSettings
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from zoneinfo import ZoneInfo
 
 SHOP_TIMEZONE = ZoneInfo("Europe/Madrid")
+MIN_JWT_SECRET_LENGTH = 32
+# Placeholder shipped in .env.example.
+TEMPLATE_JWT_SECRET = "change-me"
+
+
 class Settings(BaseSettings):
+    # Validation errors must never echo secrets into the logs.
+    model_config = SettingsConfigDict(hide_input_in_errors=True)
+
     database_url: str
     jwt_secret_key: str
-    jwt_algorithm: str = "HS256"
+    jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = 30
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def check_jwt_secret_strength(cls, value: str) -> str:
+        if value == TEMPLATE_JWT_SECRET or len(value) < MIN_JWT_SECRET_LENGTH:
+            raise ValueError(
+                f"JWT_SECRET_KEY must have at least {MIN_JWT_SECRET_LENGTH} "
+                "characters and must not be the template value"
+            )
+        return value
 
 
 def get_settings() -> Settings:
