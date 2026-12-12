@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,7 +8,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.config import get_cors_origins, get_max_request_body_bytes, get_settings
+from app.config import (
+    CORS_EXPOSED_HEADERS,
+    get_client_ip_header,
+    get_cors_origins,
+    get_max_request_body_bytes,
+    get_settings,
+)
 from app.logging_config import setup_logging
 from app.middleware import BodyLimitMiddleware, request_id_middleware
 
@@ -20,6 +27,11 @@ from app.errors import unhandled_exception_handler
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_settings()  # Fail at startup, not on the first request, if misconfigured.
+    header = get_client_ip_header()
+    logging.getLogger("app.rate_limit").info(
+        "rate limiting reads the client IP from the %s",
+        f"header {header}" if header else "connection address",
+    )
     yield
 
 
@@ -38,7 +50,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
     allow_credentials=False,
-    expose_headers=["X-Request-ID"],
+    expose_headers=CORS_EXPOSED_HEADERS,
 )
 
 

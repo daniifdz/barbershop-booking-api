@@ -37,6 +37,11 @@ def get_settings() -> Settings:
     return Settings()
 
 
+def get_client_ip_header() -> str:
+    """Header with the client IP, from CLIENT_IP_HEADER; empty if none."""
+    return os.environ.get("CLIENT_IP_HEADER", "").strip()
+
+
 def get_max_request_body_bytes() -> int:
     """Largest accepted request body, from MAX_REQUEST_BODY_BYTES."""
     raw = os.environ.get("MAX_REQUEST_BODY_BYTES", "").strip()
@@ -48,6 +53,8 @@ def get_max_request_body_bytes() -> int:
 
 
 DEFAULT_CORS_ORIGINS = ["http://localhost:5173", "http://localhost:4173"]
+# Response headers the browser lets the web app read.
+CORS_EXPOSED_HEADERS = ["X-Request-ID", "Retry-After"]
 
 
 def get_cors_origins() -> list[str]:
