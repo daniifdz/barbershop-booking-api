@@ -3,7 +3,7 @@ import logging
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from app.config import get_cors_origins
+from app.config import CORS_EXPOSED_HEADERS, get_cors_origins
 from app.logging_config import request_id_var
 
 logger = logging.getLogger("app.errors")
@@ -22,7 +22,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     origin = request.headers.get("origin")
     if origin and origin in get_cors_origins():
         headers["Access-Control-Allow-Origin"] = origin
-        headers["Access-Control-Expose-Headers"] = "X-Request-ID"
+        headers["Access-Control-Expose-Headers"] = ", ".join(CORS_EXPOSED_HEADERS)
         headers["Vary"] = "Origin"
     return JSONResponse(
         status_code=500,

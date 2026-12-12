@@ -53,6 +53,8 @@ def get_max_request_body_bytes() -> int:
 
 
 DEFAULT_CORS_ORIGINS = ["http://localhost:5173", "http://localhost:4173"]
+# Response headers the browser lets the web app read.
+CORS_EXPOSED_HEADERS = ["X-Request-ID", "Retry-After"]
 
 
 def get_cors_origins() -> list[str]:

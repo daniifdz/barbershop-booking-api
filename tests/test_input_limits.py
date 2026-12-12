@@ -207,7 +207,7 @@ def test_413_keeps_request_id_and_cors_headers(client):
     assert response.status_code == 413
     assert response.headers["x-request-id"]
     assert response.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
-    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID, Retry-After"
 
 
 def run_body_limit(headers, chunks):

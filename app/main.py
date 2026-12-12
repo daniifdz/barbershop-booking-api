@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import (
+    CORS_EXPOSED_HEADERS,
     get_client_ip_header,
     get_cors_origins,
     get_max_request_body_bytes,
@@ -49,7 +50,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
     allow_credentials=False,
-    expose_headers=["X-Request-ID"],
+    expose_headers=CORS_EXPOSED_HEADERS,
 )
 
 

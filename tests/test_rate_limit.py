@@ -314,3 +314,19 @@ def test_startup_logs_the_client_ip_source(monkeypatch, caplog, header, expected
         pass
 
     assert f"rate limiting reads the client IP from the {expected}" in caplog.text
+
+
+# Browser
+
+
+def test_429_is_readable_from_an_allowed_origin(client):
+    origin = "http://localhost:5173"
+    exhaust_login_ip_limit(client)
+
+    response = login(client, Origin=origin)
+
+    assert_limited(response)
+    assert response.headers["x-request-id"]
+    assert response.headers["access-control-allow-origin"] == origin
+    exposed = response.headers["access-control-expose-headers"]
+    assert exposed == "X-Request-ID, Retry-After"

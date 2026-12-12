@@ -46,7 +46,7 @@ def test_health_exposes_request_id_header():
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == ALLOWED
-    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID, Retry-After"
     assert "x-request-id" in response.headers
 
 
@@ -88,6 +88,6 @@ def test_unhandled_error_from_allowed_origin_keeps_cors_headers():
 
     assert response.status_code == 500
     assert response.headers["access-control-allow-origin"] == ALLOWED
-    assert response.headers["access-control-expose-headers"] == "X-Request-ID"
+    assert response.headers["access-control-expose-headers"] == "X-Request-ID, Retry-After"
     assert "x-request-id" in response.headers
 
