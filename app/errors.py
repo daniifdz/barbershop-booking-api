@@ -1,12 +1,16 @@
 import logging
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.config import CORS_EXPOSED_HEADERS, get_cors_origins
 from app.logging_config import request_id_var
 
 logger = logging.getLogger("app.errors")
+
+# The only "ctx" entries returned: numeric limits the web app shows to users.
+CTX_LIMIT_KEYS = ("min_length", "max_length", "gt", "ge", "lt", "le")
 
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -29,3 +33,22 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         content={"detail": "internal server error", "request_id": request_id},
         headers=headers,
     )
+
+
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    # "input" and the rest of "ctx" can echo what the client sent, passwords included.
+    errors = []
+    for error in exc.errors():
+        item = {key: error[key] for key in ("type", "loc", "msg")}
+        ctx = {
+            key: value
+            for key, value in error.get("ctx", {}).items()
+            # An exact type check, because bool is a subclass of int.
+            if key in CTX_LIMIT_KEYS and type(value) in (int, float)
+        }
+        if ctx:
+            item["ctx"] = ctx
+        errors.append(item)
+    return JSONResponse(status_code=422, content={"detail": errors})
