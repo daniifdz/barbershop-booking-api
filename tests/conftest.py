@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.main import app
+from app.rate_limit import limiter
 
 
 @pytest.fixture(scope="session")
@@ -58,4 +59,10 @@ def client(db_session):
 def app_env(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-only-for-tests-0123456789")
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/test")
-    
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limits(monkeypatch):
+    """Every test starts with empty counters and without a proxy header."""
+    monkeypatch.delenv("CLIENT_IP_HEADER", raising=False)
+    limiter.reset()

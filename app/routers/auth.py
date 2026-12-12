@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
+from app.rate_limit import limit_login, limit_register
 from app.schemas.user import UserCreate, UserRead, LoginRequest, Token
 
 from app.dependencies import get_current_user
@@ -24,7 +25,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post(
     "/register", response_model=UserRead, status_code=status.HTTP_201_CREATED
 )
-def register(data: UserCreate, db: Session = Depends(get_db)):
+def register(data: UserCreate, request: Request, db: Session = Depends(get_db)):
+    limit_register(request)  # Before hashing, which is the expensive part.
     user = User(
         email=data.email.strip().lower(),
         password_hash=hash_password(data.password),
@@ -45,8 +47,9 @@ def register(data: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-def login(data:LoginRequest, db: Session = Depends(get_db)):
+def login(data:LoginRequest, request: Request, db: Session = Depends(get_db)):
     email = data.email.strip().lower()
+    login_succeeded = limit_login(request, email)
     user = db.scalar(select(User).where(User.email == email))
     
     password_hash = user.password_hash if user else DUMMY_HASH
@@ -60,6 +63,7 @@ def login(data:LoginRequest, db: Session = Depends(get_db)):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    login_succeeded()
     return Token(access_token=create_access_token(user.id))
     
     
