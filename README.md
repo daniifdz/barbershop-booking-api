@@ -76,7 +76,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 
 El único algoritmo admitido en `JWT_ALGORITHM` es `HS256` (el valor por defecto).
 
-La API se configura con variables de entorno (plantilla en `.env.example`). `CORS_ORIGINS` es una lista de orígenes separados por comas que pueden llamar a la API desde un navegador. Por defecto: `http://localhost:5173,http://localhost:4173` (desarrollo). Nunca se admite `*`. Solo se permiten los métodos `GET`, `POST` y `OPTIONS`, las cabeceras `Authorization` y `Content-Type`, y no se envían credenciales (la autenticación es por token Bearer). La cabecera `X-Request-ID` queda expuesta al navegador.
+La API se configura con variables de entorno (plantilla en `.env.example`). `CORS_ORIGINS` es una lista de orígenes separados por comas que pueden llamar a la API desde un navegador. Por defecto: `http://localhost:5173,http://localhost:4173` (desarrollo). Nunca se admite `*`. Solo se permiten los métodos `GET`, `POST` y `OPTIONS`, las cabeceras `Authorization` y `Content-Type`, y no se envían credenciales (la autenticación es por token Bearer). Las cabeceras `X-Request-ID` y `Retry-After` quedan expuestas al navegador.
 
 ```bash
 CORS_ORIGINS=https://mi-frontend.example.com,http://localhost:5173
@@ -101,6 +101,65 @@ Un cuerpo demasiado grande devuelve `413` con `{"detail": "request body too larg
 
 El seed no comprueba la longitud de `ADMIN_PASSWORD`: usa como máximo 128 caracteres. Con una más larga se crea el administrador, pero no podrá iniciar sesión. Como el seed no modifica un usuario que ya existe, cambiar después `.env` no actualiza su contraseña.
 
+## Límite de peticiones
+
+Solo se limitan los endpoints de autenticación:
+
+| Qué se cuenta | Límite | Se cuenta por |
+|---|---|---|
+| Inicios de sesión, todos los intentos | 10 por minuto | IP |
+| Inicios de sesión fallidos | 5 en 15 minutos | email e IP |
+| Inicios de sesión fallidos, techo global | 50 en 1 hora | email |
+| Registros | 10 por hora | IP |
+
+Al superar un límite la API responde `429` con `{"detail": "too many requests"}` y la cabecera `Retry-After` (segundos).
+
+- Las peticiones rechazadas con `429` no cuentan, así que todo bloqueo caduca solo.
+- Un inicio de sesión correcto no cuenta como fallo y pone a cero los de ese email e IP.
+- Los fallos se cuentan por email e IP para que quien ataque una cuenta no deje fuera a su dueño. El techo global frena ataques repartidos entre muchas IPs; a cambio, con 10 IPs o más se puede bloquear una cuenta mientras dure el ataque.
+- Quienes comparten wifi comparten los límites por IP.
+- Los registros con datos inválidos (`422`) no cuentan.
+
+### Cómo se identifica al cliente
+
+Con `CLIENT_IP_HEADER` vacía (local y Docker) se usa la IP de la conexión. Con un nombre de cabecera se usa su valor; si falta o no es una IP, la de la conexión. En IPv6 se agrupa por prefijo `/64`. Al arrancar, el log indica qué origen se usa.
+
+Indica solo una cabecera que tu proxy sobrescriba siempre; si no, el cliente puede falsificarla y saltarse el límite. En Render (con Cloudflare delante) es `CF-Connecting-IP`. No uses `X-Forwarded-For`: el cliente puede escribir en ella.
+
+`uvicorn`, por su parte, sí acepta `X-Forwarded-For` en las conexiones que llegan desde `127.0.0.1`. No definas `FORWARDED_ALLOW_IPS=*`: aceptaría la de cualquiera.
+
+### Memoria
+
+Los contadores viven en la memoria del proceso. Se pierden al reiniciar (despliegue, caída o suspensión) y cada instancia o worker cuenta por separado: con varias haría falta un almacén compartido, como Redis.
+
+Se guardan como máximo 10 000 claves. Al llenarse se eliminan primero las caducadas; si no basta, se descartan las que llevan más tiempo sin contar un intento (una décima parte de una vez) y se escribe un aviso en el log, sin IPs ni emails. Una clave descartada vuelve a empezar de cero, así que quien genere muchísimas claves podría reiniciar contadores.
+
+### Lista de comprobación al desplegar
+
+1. En Render, en **Environment**, añade `CLIENT_IP_HEADER` con el valor `CF-Connecting-IP` y vuelve a desplegar.
+2. En los logs, comprueba que aparece `rate limiting reads the client IP from the header CF-Connecting-IP`.
+3. Desde una red (A), lanza 11 intentos seguidos (Git Bash, Linux o macOS). Deben salir diez `401` y un `429`:
+
+   ```bash
+   URL=https://barbershop-booking-api-3ogu.onrender.com
+   curl -s -o /dev/null "$URL/health"
+   try() {
+     curl -s -o /dev/null -w "%{http_code}\n" "$URL/auth/login" \
+       -H "Content-Type: application/json" "$@" \
+       -d "{\"email\":\"check$RANDOM@example.com\",\"password\":\"wrong-password\"}"
+   }
+   for i in $(seq 11); do try; done
+   ```
+
+4. Antes de un minuto, ejecuta `try` una vez desde otra red (B), por ejemplo los datos del móvil. Debe dar `401`. Si da `429`, las dos redes comparten límite: la IP no se está leyendo bien.
+5. De nuevo desde A, con el límite agotado (repite el paso 3 si ha pasado el minuto), intenta falsificar la IP. Debe seguir dando `429`:
+
+   ```bash
+   try -H "X-Forwarded-For: 192.0.2.1" -H "True-Client-IP: 192.0.2.1"
+   ```
+
+6. Haz lo mismo con `try -H "CF-Connecting-IP: 192.0.2.1"`. Vale un `403` de Cloudflare o un `429`. Un `401` significa que la cabecera se puede falsificar y el límite por IP no protege.
+
 ## Resumen de la API
 
 | Método | Ruta                         | Acceso                    | Descripción                               |
@@ -123,7 +182,7 @@ El seed no comprueba la longitud de `ADMIN_PASSWORD`: usa como máximo 128 carac
 ## Decisiones de diseño
 
 - **Tiempo.** Las fechas se guardan y se devuelven en UTC (`timestamptz`). Se rechazan las fechas sin zona horaria. Los horarios se interpretan en la zona horaria de la barbería, `Europe/Madrid`.
-- **Códigos de estado.** `404` para recursos que no existen, `422` para valores que rompen reglas fijas (fechas pasadas, fuera del horario, ids fuera de rango), `409` para conflictos con el estado actual (hueco ocupado, ya cancelada), `413` para cuerpos demasiado grandes.
+- **Códigos de estado.** `404` para recursos que no existen, `422` para valores que rompen reglas fijas (fechas pasadas, fuera del horario, ids fuera de rango), `409` para conflictos con el estado actual (hueco ocupado, ya cancelada), `413` para cuerpos demasiado grandes, `429` al superar el límite de peticiones.
 - **Autorización a nivel de objeto.** Cada usuario solo accede a sus propias citas. Una cita que no existe y una que no es tuya devuelven el mismo `404`, así que no se pueden sondear ids.
 - **Errores y trazabilidad.** Cada respuesta lleva una cabecera `X-Request-ID` que también aparece en cada línea de log. Los errores inesperados devuelven un `500` genérico con ese id y guardan el detalle en los logs.
 - **Lógica de negocio pura.** Los cálculos de horario y de huecos son funciones simples, probadas con tests unitarios sin base de datos.
@@ -143,7 +202,7 @@ La misma suite se ejecuta en GitHub Actions contra un servicio PostgreSQL.
 
 - Un barbero tiene un único bloque de trabajo por día de la semana (sin turnos partidos). Los días de la semana se numeran desde `0` (lunes).
 - Una sola zona horaria (`Europe/Madrid`). Los días con cambio de hora no se tratan de forma especial.
-- Sin limitación de peticiones (rate limiting).
+- El límite de peticiones es en memoria y por instancia, y solo cubre la autenticación (ver [Límite de peticiones](#límite-de-peticiones)).
 - Las citas no se pueden reprogramar, y una cita que ya ha empezado no se puede cancelar.
 
 ## Stack técnico
