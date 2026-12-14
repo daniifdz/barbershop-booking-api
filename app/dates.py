@@ -13,4 +13,3 @@ END_DATETIME = datetime.combine(MAX_DATE + timedelta(days=1), time.min, timezone
 def get_now() -> datetime:
     """The current UTC instant. A dependency, so tests can fix the clock."""
     return datetime.now(timezone.utc)
-
