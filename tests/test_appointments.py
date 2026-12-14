@@ -218,3 +218,27 @@ def test_appointment_belongs_to_authenticated_user(client, db_session):
     db_session.expire_all()
     appointment = db_session.get(Appointment, response.json()["id"])
     assert appointment.user_id == client_id
+
+
+# 9999-12-31 es viernes. Cada valor desborda datetime en un cálculo distinto.
+@pytest.mark.parametrize(
+    "starts_at",
+    [
+        # el fin, al pasarlo a la hora local
+        "9999-12-31T22:45:00+00:00",
+        # el inicio, al pasarlo a la hora local
+        "9999-12-31T23:00:00+00:00",
+        # el fin, al sumar la duración
+        "9999-12-31T23:59:59-12:00",
+    ],
+)
+def test_appointment_at_end_of_calendar_returns_422(client, db_session, starts_at):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [make_day(4, "00:00", "23:59:59")])
+    body = make_body(barber_id, service.id)
+    body["starts_at"] = starts_at
+
+    response = client.post("/appointments", json=body, headers=headers)
+
+    assert response.status_code == 422
