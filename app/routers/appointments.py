@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.booking import can_manage_appointment, fits_in_schedule
 from app.config import SHOP_TIMEZONE
 from app.database import get_db
+from app.dates import get_now
 from app.dependencies import get_current_user
 from app.models import Appointment, Barber, BarberSchedule, Service, User
 from app.schemas.appointment import AppointmentCreate, AppointmentRead
@@ -23,6 +24,7 @@ def create_appointment(
     data: AppointmentCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    now: datetime = Depends(get_now),
 ):
     # Paso 1: barbero
     barber = db.get(Barber, data.barber_id)
@@ -35,7 +37,7 @@ def create_appointment(
         raise HTTPException(status_code=404, detail="service not found")
 
     # Paso 3: no en el pasado
-    if data.starts_at <= datetime.now(timezone.utc):
+    if data.starts_at <= now:
         raise HTTPException(status_code=422, detail="appointment must be in the future")
 
     # Paso 4: fin de la cita

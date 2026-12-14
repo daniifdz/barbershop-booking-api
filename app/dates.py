@@ -8,3 +8,9 @@ MAX_DATE = date(2100, 12, 31)
 # not overflow, unlike converting one near year 9999 to another time zone.
 MIN_DATETIME = datetime.combine(MIN_DATE, time.min, timezone.utc)
 END_DATETIME = datetime.combine(MAX_DATE + timedelta(days=1), time.min, timezone.utc)
+
+
+def get_now() -> datetime:
+    """The current UTC instant. A dependency, so tests can fix the clock."""
+    return datetime.now(timezone.utc)
+

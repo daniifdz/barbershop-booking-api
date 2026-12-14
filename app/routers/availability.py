@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.booking import available_slots
 from app.config import SHOP_TIMEZONE
 from app.database import get_db
-from app.dates import MAX_DATE, MIN_DATE
+from app.dates import MAX_DATE, MIN_DATE, get_now
 from app.models import Appointment, Barber, BarberSchedule, Service
 from app.schemas.availability import AvailabilityRead
 
@@ -23,6 +23,7 @@ def get_availability(
     service_id: QueryId,
     day: date = Query(alias="date", ge=MIN_DATE, le=MAX_DATE),
     db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
 ):
     barber = db.get(Barber, barber_id)
     if barber is None or not barber.active:
@@ -52,6 +53,6 @@ def get_availability(
     busy = [(item.starts_at, item.ends_at) for item in appointments]
 
     slots = available_slots(
-        schedule, busy, service.duration_minutes, day, datetime.now(timezone.utc)
+        schedule, busy, service.duration_minutes, day, now
     )
     return AvailabilityRead(date=day, service_id=service.id, slots=slots)

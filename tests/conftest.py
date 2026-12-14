@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 
 import pytest
 from alembic import command
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from fastapi.testclient import TestClient
 
 from app.database import get_db
+from app.dates import get_now
 from app.main import app
 from app.rate_limit import limiter
 
@@ -45,12 +47,26 @@ def db_session(engine):
         )
         
         
+class FakeClock:
+    """The API's "now", fixed so that booking rules do not depend on today's date."""
+
+    def __init__(self, now: datetime):
+        self.now = now
+
+
 @pytest.fixture
-def client(db_session):
+def clock():
+    # A week before the Monday 2030-01-07 that most tests book.
+    return FakeClock(datetime(2030, 1, 1, tzinfo=timezone.utc))
+
+
+@pytest.fixture
+def client(db_session, clock):
     def override_get_db():
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_now] = lambda: clock.now
     yield TestClient(app)
     app.dependency_overrides.clear()
     
@@ -59,6 +75,7 @@ def client(db_session):
 def app_env(monkeypatch):
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-only-for-tests-0123456789")
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/test")
+    monkeypatch.delenv("BOOKING_HORIZON_DAYS", raising=False)
 
 
 @pytest.fixture(autouse=True)
