@@ -12,18 +12,25 @@ USER = {
 }
 INVALID_PHONE = {"type": "value_error", "loc": ["body", "phone"], "msg": "invalid phone number"}
 
+# 30 characters once padded; only valid because outer spaces are stripped.
+AT_LIMIT = " " * 8 + "+34 612 345 678" + " " * 7
+
 VALID_PHONES = [
     ("612345678", "+34612345678"),
     ("612 34 56 78", "+34612345678"),
+    ("612-345-678", "+34612345678"),
+    ("612.345.678", "+34612345678"),
+    ("  612345678  ", "+34612345678"),
+    ("+34 612 345 678", "+34612345678"),
     ("+34 612-345-678", "+34612345678"),
     ("0034612345678", "+34612345678"),
     ("+44 20 7946 0958", "+442079460958"),
-    ("(91) 234.56.78", "+34912345678"),
+    ("91 234.56.78", "+34912345678"),
     ("712345678", "+34712345678"),
     ("812345678", "+34812345678"),
     ("+12345678", "+12345678"),  # 8 digits, the minimum.
     ("+123456789012345", "+123456789012345"),  # 15 digits, the maximum.
-    ("+34" + " " * 18 + "612345678", "+34612345678"),  # 30 characters.
+    (AT_LIMIT, "+34612345678"),
 ]
 
 INVALID_PHONES = [
@@ -49,12 +56,27 @@ INVALID_PHONES = [
     pytest.param("612\x00345678", id="nul-inside"),
     pytest.param("612\t345678", id="tab"),
     pytest.param("612345678\n", id="newline"),
-    pytest.param("612 345678", id="no-break-space"),
-    pytest.param("٦١٢٣٤٥٦٧٨", id="arabic-digits"),
-    pytest.param("６１２３４５６７８", id="fullwidth-digits"),
+    pytest.param("612\N{NO-BREAK SPACE}345678", id="no-break-space"),
+    pytest.param("\N{ARABIC-INDIC DIGIT SIX}" * 9, id="arabic-digits"),
+    pytest.param("\N{FULLWIDTH DIGIT SIX}" * 9, id="fullwidth-digits"),
+    pytest.param("((612345678", id="parentheses"),
+    pytest.param("(+34) 612345678", id="parenthesized-prefix"),
+    pytest.param("(91) 234.56.78", id="parenthesized-area-code"),
+    pytest.param("612  345678", id="two-spaces"),
+    pytest.param("612--345678", id="two-hyphens"),
+    pytest.param("612 -345678", id="space-and-hyphen"),
+    pytest.param("-612345678", id="leading-separator"),
+    pytest.param("612345678-", id="trailing-separator"),
+    pytest.param("+ 34 612345678", id="separator-after-plus"),
+    pytest.param("6+12345678", id="plus-not-at-start"),
+    pytest.param("+3461234", id="plus34-five-digits"),
+    pytest.param("+34512345678", id="plus34-bad-first-digit"),
+    pytest.param("+346123456789", id="plus34-ten-digits"),
+    pytest.param("0034512345678", id="0034-bad-first-digit"),
+    pytest.param("34612345678", id="34-without-plus"),
 ]
 
-TOO_LONG = "+34" + " " * 19 + "612345678"  # 31 characters, valid once normalized.
+TOO_LONG = AT_LIMIT + " "  # 31 characters, valid once stripped and normalized.
 
 
 @pytest.mark.parametrize("phone, expected", VALID_PHONES)
