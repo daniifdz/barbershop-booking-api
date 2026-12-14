@@ -17,7 +17,11 @@ from app.config import (
     get_settings,
 )
 from app.logging_config import setup_logging
-from app.middleware import BodyLimitMiddleware, request_id_middleware
+from app.middleware import (
+    BodyLimitMiddleware,
+    SecurityHeadersMiddleware,
+    request_id_middleware,
+)
 
 
 from app.database import get_db
@@ -45,7 +49,7 @@ app.add_middleware(BodyLimitMiddleware, max_bytes=get_max_request_body_bytes())
 app.middleware("http")(request_id_middleware)
 app.add_exception_handler(Exception, unhandled_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_exception_handler)
-# Added last so it is the outermost middleware and also covers error responses.
+# Outside the middlewares above, so it also covers their error responses.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_cors_origins(),
@@ -54,6 +58,9 @@ app.add_middleware(
     allow_credentials=False,
     expose_headers=CORS_EXPOSED_HEADERS,
 )
+# Added last so it is the outermost middleware: it also covers the preflight
+# requests that CORSMiddleware answers by itself.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 

@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
-from starlette.datastructures import Headers
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.logging_config import request_id_var
@@ -31,6 +31,33 @@ async def request_id_middleware(request: Request, call_next):
         return response
     finally:
         request_id_var.reset(token)
+
+
+def set_security_headers(headers: MutableHeaders, scope: Scope) -> None:
+    headers["X-Content-Type-Options"] = "nosniff"
+    headers["Strict-Transport-Security"] = "max-age=15552000"
+    # Responses with a token or with one user's data must not be cached.
+    if scope["path"].startswith("/auth/") or "authorization" in Headers(scope=scope):
+        headers["Cache-Control"] = "no-store"
+
+
+class SecurityHeadersMiddleware:
+    """Adds the security headers to every response that passes through it."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                set_security_headers(MutableHeaders(scope=message), scope)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 
 class BodyLimitMiddleware:
