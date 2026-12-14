@@ -199,7 +199,7 @@ $env:TEST_DATABASE_URL = "postgresql+psycopg://USUARIO:CONTRASEÑA@localhost:543
 pytest
 ```
 
-La misma suite se ejecuta en GitHub Actions contra un servicio PostgreSQL.
+La misma suite se ejecuta en GitHub Actions contra un servicio PostgreSQL. Ese workflow también ejecuta `pip-audit` sobre las dependencias y falla si alguna tiene vulnerabilidades conocidas.
 
 ## Limitaciones
 
