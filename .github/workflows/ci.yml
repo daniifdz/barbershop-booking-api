@@ -29,6 +29,13 @@ jobs:
         run: pytest
         env:
           TEST_DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/barbershop_test
+
+      # Its own virtualenv, so pip-audit's dependencies stay out of the project's.
+      - name: Audit dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/pip-audit"
+          "$RUNNER_TEMP/pip-audit/bin/pip" install pip-audit==2.10.1
+          "$RUNNER_TEMP/pip-audit/bin/pip-audit" -r requirements-dev.txt
     services:
       postgres:
         image: postgres:17
