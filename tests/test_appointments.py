@@ -242,3 +242,39 @@ def test_appointment_at_end_of_calendar_returns_422(client, db_session, starts_a
     response = client.post("/appointments", json=body, headers=headers)
 
     assert response.status_code == 422
+
+
+# Los límites son instantes en UTC: con otro offset cambia la fecha local, no el resultado.
+# En Madrid ambos caen en la madrugada del sábado 2101-01-01.
+def setup_end_of_range(client, db_session, starts_at):
+    barber_id, headers = setup_barber_and_client(client, db_session)
+    service = make_service(db_session)
+    set_schedule(client, barber_id, [make_day(5, "00:00", "08:00")])
+    body = make_body(barber_id, service.id)
+    body["starts_at"] = starts_at
+    return body, headers
+
+
+@pytest.mark.parametrize(
+    "starts_at", ["2100-12-31T23:59:59+00:00", "2101-01-01T13:59:59+14:00"]
+)
+def test_last_instant_of_date_range_returns_201(client, db_session, starts_at):
+    body, headers = setup_end_of_range(client, db_session, starts_at)
+
+    response = client.post("/appointments", json=body, headers=headers)
+
+    assert response.status_code == 201
+
+
+@pytest.mark.parametrize(
+    "starts_at", ["2101-01-01T00:00:00+00:00", "2100-12-31T12:00:00-12:00"]
+)
+def test_first_instant_after_date_range_returns_422(client, db_session, starts_at):
+    body, headers = setup_end_of_range(client, db_session, starts_at)
+
+    response = client.post("/appointments", json=body, headers=headers)
+
+    assert response.status_code == 422
+    error = response.json()["detail"][0]
+    assert error["type"] == "less_than"
+    assert error["loc"] == ["body", "starts_at"]
