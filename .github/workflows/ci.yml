@@ -29,6 +29,11 @@ jobs:
         run: pytest
         env:
           TEST_DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/barbershop_test
+
+      - name: Audit dependencies
+        run: |
+          pip-audit -r requirements.txt
+          pip-audit -r requirements-dev.txt
     services:
       postgres:
         image: postgres:17
