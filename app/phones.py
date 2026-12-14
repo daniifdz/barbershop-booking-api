@@ -7,27 +7,37 @@ from pydantic_core import PydanticCustomError
 # Checked before normalizing, so huge inputs are rejected without processing them.
 MAX_PHONE_INPUT_LENGTH = 30
 
+# An optional leading "+", then groups of digits joined by one space, "-" or ".".
 # ASCII only: "\d" would also match other scripts' digits (e.g. Arabic-Indic).
-ALLOWED_CHARACTERS = re.compile(r"[0-9+ .()-]*")
-SEPARATORS = re.compile(r"[ .()-]")
-SPANISH = re.compile(r"[6-9][0-9]{8}")
+FORMAT = re.compile(r"\+?[0-9]+(?:[ .-][0-9]+)*")
+SEPARATORS = re.compile(r"[ .-]")
+NATIONAL = re.compile(r"[6-9][0-9]{8}")
+SPANISH = re.compile(r"\+34[6-9][0-9]{8}")
 INTERNATIONAL = re.compile(r"\+[1-9][0-9]{7,14}")
 
 
-def normalize_phone(value: str) -> str:
-    """Return the phone in international format (+ and digits) or raise.
+def invalid_phone() -> PydanticCustomError:
+    # A fixed message: the value received is never included.
+    return PydanticCustomError("value_error", "invalid phone number")
 
-    The error message is fixed and never includes the value received.
-    """
-    if not ALLOWED_CHARACTERS.fullmatch(value):
-        raise PydanticCustomError("value_error", "invalid phone number")
-    phone = SEPARATORS.sub("", value)
+
+def normalize_phone(value: str) -> str:
+    """Return the phone as "+" followed by digits, or raise a validation error."""
+    phone = value.strip(" ")
+    if not FORMAT.fullmatch(phone):
+        raise invalid_phone()
+    phone = SEPARATORS.sub("", phone)
     if phone.startswith("00"):
         phone = "+" + phone[2:]
-    if SPANISH.fullmatch(phone):
+    if NATIONAL.fullmatch(phone):
         phone = "+34" + phone
-    if not INTERNATIONAL.fullmatch(phone):
-        raise PydanticCustomError("value_error", "invalid phone number")
+    # After the two conversions above, so "0034..." cannot skip the Spanish rule.
+    if phone.startswith("+34"):
+        valid = SPANISH.fullmatch(phone)
+    else:
+        valid = INTERNATIONAL.fullmatch(phone)
+    if not valid:
+        raise invalid_phone()
     return phone
 
 
