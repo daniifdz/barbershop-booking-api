@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import select, update
@@ -258,7 +258,9 @@ def setup_end_of_range(client, db_session, starts_at):
 @pytest.mark.parametrize(
     "starts_at", ["2100-12-31T23:59:59+00:00", "2101-01-01T13:59:59+14:00"]
 )
-def test_last_instant_of_date_range_returns_201(client, db_session, starts_at):
+def test_last_instant_of_date_range_returns_201(client, db_session, clock, starts_at):
+    # Inside the booking horizon, so that only the date range is tested.
+    clock.now = datetime(2100, 12, 1, tzinfo=timezone.utc)
     body, headers = setup_end_of_range(client, db_session, starts_at)
 
     response = client.post("/appointments", json=body, headers=headers)
@@ -278,3 +280,74 @@ def test_first_instant_after_date_range_returns_422(client, db_session, starts_a
     error = response.json()["detail"][0]
     assert error["type"] == "less_than"
     assert error["loc"] == ["body", "starts_at"]
+
+
+# make_body books Monday 2030-01-07 at 10:00 UTC; these tests move "now" around it.
+BOOKED_AT = datetime(2030, 1, 7, 10, 0, tzinfo=timezone.utc)
+DEFAULT_HORIZON = timedelta(days=90)
+
+
+def book_at(client, db_session, starts_at: datetime):
+    body, headers = setup_bookable(client, db_session)
+    body["starts_at"] = starts_at.isoformat()
+    return client.post("/appointments", json=body, headers=headers)
+
+
+def test_appointment_inside_booking_horizon_returns_201(client, db_session, clock):
+    clock.now = BOOKED_AT - timedelta(days=30)
+
+    response = book_at(client, db_session, BOOKED_AT)
+
+    assert response.status_code == 201
+
+
+def test_appointment_exactly_at_booking_horizon_returns_201(client, db_session, clock):
+    clock.now = BOOKED_AT - DEFAULT_HORIZON
+
+    response = book_at(client, db_session, BOOKED_AT)
+
+    assert response.status_code == 201
+
+
+def test_appointment_one_second_after_booking_horizon_returns_422(
+    client, db_session, clock
+):
+    clock.now = BOOKED_AT - DEFAULT_HORIZON
+
+    response = book_at(client, db_session, BOOKED_AT + timedelta(seconds=1))
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "appointment is too far in the future"
+
+
+def test_appointment_after_booking_horizon_is_not_saved(client, db_session, clock):
+    clock.now = BOOKED_AT - timedelta(days=365)
+
+    response = book_at(client, db_session, BOOKED_AT)
+
+    assert response.status_code == 422
+    db_session.expire_all()
+    assert db_session.scalar(select(Appointment.id)) is None
+
+
+def test_past_check_uses_the_same_clock(client, db_session, clock):
+    clock.now = BOOKED_AT
+
+    response = book_at(client, db_session, BOOKED_AT)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "appointment must be in the future"
+
+
+@pytest.mark.parametrize(
+    "days_ahead, status_code", [(timedelta(days=7), 201), (timedelta(days=8), 422)]
+)
+def test_booking_horizon_is_read_from_settings(
+    client, db_session, clock, monkeypatch, days_ahead, status_code
+):
+    monkeypatch.setenv("BOOKING_HORIZON_DAYS", "7")
+    clock.now = BOOKED_AT - days_ahead
+
+    response = book_at(client, db_session, BOOKED_AT)
+
+    assert response.status_code == status_code

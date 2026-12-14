@@ -47,3 +47,23 @@ def test_app_does_not_start_with_a_weak_jwt_secret(monkeypatch):
     # Entering the client runs the application startup.
     with pytest.raises(ValidationError, match="jwt_secret_key"), TestClient(app):
         pass
+
+
+def test_booking_horizon_defaults_to_90_days():
+    assert get_settings().booking_horizon_days == 90
+
+
+@pytest.mark.parametrize("days", ["1", "365"])
+def test_booking_horizon_accepts_limits(monkeypatch, days):
+    monkeypatch.setenv("BOOKING_HORIZON_DAYS", days)
+
+    assert get_settings().booking_horizon_days == int(days)
+
+
+@pytest.mark.parametrize("days", ["0", "366", "-1", "noventa", "1.5", ""])
+def test_app_does_not_start_with_an_invalid_booking_horizon(monkeypatch, days):
+    monkeypatch.setenv("BOOKING_HORIZON_DAYS", days)
+
+    with pytest.raises(ValidationError, match="booking_horizon_days"), TestClient(app):
+        pass
+

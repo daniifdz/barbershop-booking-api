@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from sqlalchemy import update
 
@@ -142,3 +144,44 @@ def test_cancelled_appointment_does_not_remove_slot(client, db_session):
             "2030-01-07T10:30:00Z",
         ],
     }
+
+
+# Monday 2030-01-07 opens 10:00-12:00 in Madrid: slots from 09:00Z to 10:30Z.
+SLOT_AT_1000Z = datetime(2030, 1, 7, 10, 0, tzinfo=timezone.utc)
+DEFAULT_HORIZON = timedelta(days=90)
+
+
+def test_date_inside_booking_horizon_returns_200(client, db_session, clock):
+    barber_id, service_id, _ = setup_working_monday(client, db_session)
+    clock.now = SLOT_AT_1000Z - timedelta(days=30)
+
+    response = get_availability(client, barber_id, service_id)
+
+    assert response.status_code == 200
+    assert len(response.json()["slots"]) == 4
+
+
+def test_date_after_booking_horizon_returns_422(client, db_session, clock):
+    barber_id, service_id, _ = setup_working_monday(client, db_session)
+    # The horizon ends on Sunday 2030-01-06, before the Monday starts in Madrid.
+    clock.now = datetime(2030, 1, 6, 22, 0, tzinfo=timezone.utc) - DEFAULT_HORIZON
+
+    response = get_availability(client, barber_id, service_id)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "date is too far in the future"
+
+
+def test_slots_after_booking_horizon_are_not_listed(client, db_session, clock):
+    barber_id, service_id, _ = setup_working_monday(client, db_session)
+    clock.now = SLOT_AT_1000Z - DEFAULT_HORIZON
+
+    response = get_availability(client, barber_id, service_id)
+
+    assert response.status_code == 200
+    assert response.json()["slots"] == [
+        "2030-01-07T09:00:00Z",
+        "2030-01-07T09:30:00Z",
+        "2030-01-07T10:00:00Z",
+    ]
+
