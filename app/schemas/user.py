@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.phones import Phone
+
 MAX_EMAIL_LENGTH = 254
 # Argon2id is deliberately expensive, so the input it hashes is capped.
 MAX_PASSWORD_LENGTH = 128
@@ -11,7 +13,7 @@ class UserCreate(BaseModel):
     email: EmailStr = Field(max_length=MAX_EMAIL_LENGTH)
     password: str = Field(min_length=8, max_length=MAX_PASSWORD_LENGTH)
     full_name: str = Field(min_length=1, max_length=100)
-    phone: str = Field(min_length=1, max_length=20)
+    phone: Phone
 
 
 class UserRead(BaseModel):
