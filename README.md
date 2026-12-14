@@ -14,7 +14,7 @@ Prueba el flujo completo de reserva en un par de minutos:
 2. `POST /auth/login`: copia el `access_token`.
 3. Pulsa **Authorize** y pega el token.
 4. `GET /services`: consulta los servicios disponibles.
-5. `GET /barbers/1/availability`: usa `service_id=1` y una fecha futura de lunes a viernes como `date`.
+5. `GET /barbers/1/availability`: usa `service_id=1` y una fecha futura de lunes a viernes, dentro de los próximos 90 días, como `date`.
 6. `POST /appointments`: reserva uno de los huecos devueltos.
 
 Notas:
@@ -96,6 +96,8 @@ CORS_ORIGINS=https://mi-frontend.example.com,http://localhost:5173
 | Cuerpo de la petición | 16 384 bytes |
 
 Las fechas aceptadas van del `2000-01-01` al `2100-12-31`, ambos incluidos, tanto en `date` de la disponibilidad (día en la hora de la barbería) como en `starts_at` de las citas (comparado en UTC).
+
+Además, solo se reserva con una antelación máxima de `BOOKING_HORIZON_DAYS` días (entero entre `1` y `365`; por defecto `90`), contados desde el momento de la petición. El límite es inclusivo: una cita que empieza justo en ahora + `BOOKING_HORIZON_DAYS` se acepta, y un segundo después `POST /appointments` devuelve `422` con `{"detail": "appointment is too far in the future"}`. La disponibilidad sigue el mismo criterio: un día que empieza (en la hora de la barbería) después del horizonte devuelve `422` con `{"detail": "date is too far in the future"}`, y en el último día no se listan los huecos posteriores al horizonte. Con un valor no válido (por ejemplo `0`, `366`, vacío o texto) la API no arranca.
 
 Un campo fuera de rango devuelve `422`. Las respuestas `422` de validación incluyen `type`, `loc` y `msg` por cada error y, si aplica, un `ctx` que solo lleva límites numéricos del esquema (`min_length`, `max_length`, `gt`, `ge`, `lt`, `le`): no se devuelven `input` ni el resto de `ctx`, que podían repetir lo enviado (contraseñas incluidas), aunque `msg` puede citar caracteres o parte del dominio de un email no válido y `loc` el nombre de un campo desconocido. El límite de la contraseña evita que Argon2 gaste CPU y memoria con entradas enormes.
 

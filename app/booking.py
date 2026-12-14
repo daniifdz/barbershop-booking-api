@@ -1,9 +1,14 @@
 from datetime import date, datetime, timedelta, timezone
 
-from app.config import SHOP_TIMEZONE
+from app.config import SHOP_TIMEZONE, get_settings
 from app.models import BarberSchedule
 
 SLOT_STEP_MINUTES = 30
+
+
+def booking_horizon(now: datetime) -> datetime:
+    """Latest start that can be booked at "now", included."""
+    return now + timedelta(days=get_settings().booking_horizon_days)
 
 
 def fits_in_schedule(
@@ -30,6 +35,7 @@ def available_slots(
     duration_minutes: int,
     day: date,
     now: datetime,
+    latest: datetime | None = None,
 ) -> list[datetime]:
     if schedule is None:
         return []
@@ -47,7 +53,8 @@ def available_slots(
             starts_at < busy_end and busy_start < ends_at
             for busy_start, busy_end in busy
         )
-        is_free = starts_at > now and not overlaps
+        in_horizon = latest is None or starts_at <= latest
+        is_free = starts_at > now and in_horizon and not overlaps
         if is_free and fits_in_schedule(starts_at, ends_at, schedule):
             slots.append(starts_at)
         starts_at += timedelta(minutes=SLOT_STEP_MINUTES)

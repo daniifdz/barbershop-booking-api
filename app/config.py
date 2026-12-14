@@ -1,7 +1,7 @@
 import os
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from zoneinfo import ZoneInfo
@@ -11,6 +11,8 @@ MIN_JWT_SECRET_LENGTH = 32
 # Placeholder shipped in .env.example.
 TEMPLATE_JWT_SECRET = "change-me"
 DEFAULT_MAX_REQUEST_BODY_BYTES = 16 * 1024
+DEFAULT_BOOKING_HORIZON_DAYS = 90
+MAX_BOOKING_HORIZON_DAYS = 365
 
 
 class Settings(BaseSettings):
@@ -21,6 +23,10 @@ class Settings(BaseSettings):
     jwt_secret_key: str
     jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = 30
+    # How many days ahead appointments can be booked, from now.
+    booking_horizon_days: int = Field(
+        default=DEFAULT_BOOKING_HORIZON_DAYS, ge=1, le=MAX_BOOKING_HORIZON_DAYS
+    )
 
     @field_validator("jwt_secret_key")
     @classmethod
