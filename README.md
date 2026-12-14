@@ -186,6 +186,7 @@ Se guardan como máximo 10 000 claves. Al llenarse se eliminan primero las caduc
 - **Tiempo.** Las fechas se guardan y se devuelven en UTC (`timestamptz`). Se rechazan las fechas sin zona horaria. Los horarios se interpretan en la zona horaria de la barbería, `Europe/Madrid`.
 - **Códigos de estado.** `404` para recursos que no existen, `422` para valores que rompen reglas fijas (fechas pasadas, fuera del horario, ids fuera de rango), `409` para conflictos con el estado actual (hueco ocupado, ya cancelada), `413` para cuerpos demasiado grandes, `429` al superar el límite de peticiones.
 - **Autorización a nivel de objeto.** Cada usuario solo accede a sus propias citas. Una cita que no existe y una que no es tuya devuelven el mismo `404`, así que no se pueden sondear ids.
+- **Cabeceras de seguridad.** Todas las respuestas llevan `X-Content-Type-Options: nosniff` y `Strict-Transport-Security: max-age=15552000` (sin `includeSubDomains` ni `preload`), y las de `/auth/*` o de peticiones con `Authorization` llevan además `Cache-Control: no-store`; HSTS lo envía la API porque en producción comprobamos que el borde no lo hace.
 - **Errores y trazabilidad.** Cada respuesta lleva una cabecera `X-Request-ID` que también aparece en cada línea de log. Los errores inesperados devuelven un `500` genérico con ese id y guardan el detalle en los logs.
 - **Lógica de negocio pura.** Los cálculos de horario y de huecos son funciones simples, probadas con tests unitarios sin base de datos.
 

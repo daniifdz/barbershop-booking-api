@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import CORS_EXPOSED_HEADERS, get_cors_origins
 from app.logging_config import request_id_var
+from app.middleware import set_security_headers
 
 logger = logging.getLogger("app.errors")
 
@@ -28,11 +29,14 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
         headers["Access-Control-Allow-Origin"] = origin
         headers["Access-Control-Expose-Headers"] = ", ".join(CORS_EXPOSED_HEADERS)
         headers["Vary"] = "Origin"
-    return JSONResponse(
+    response = JSONResponse(
         status_code=500,
         content={"detail": "internal server error", "request_id": request_id},
         headers=headers,
     )
+    # For the same reason, SecurityHeadersMiddleware never sees this response.
+    set_security_headers(response.headers, request.scope)
+    return response
 
 
 async def validation_exception_handler(
