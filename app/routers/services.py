@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -20,7 +21,13 @@ router = APIRouter(prefix="/services", tags=["services"])
 def create_service(data: ServiceCreate, db: Session = Depends(get_db)) -> Service:
     service = Service(**data.model_dump())
     db.add(service)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        if error.orig.diag.constraint_name != "services_name_key":
+            raise
+        raise HTTPException(status.HTTP_409_CONFLICT, "service name already exists")
     db.refresh(service)
     return service
 
