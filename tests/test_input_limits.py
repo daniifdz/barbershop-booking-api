@@ -50,7 +50,7 @@ def admin_headers(client, db_session) -> dict:
         ("email", email_of_length(255), "value_error"),
         ("password", "x" * 129, "string_too_long"),
         ("full_name", "x" * 101, "string_too_long"),
-        ("phone", "6" * 21, "string_too_long"),
+        ("phone", "+34" + " " * 19 + "612345678", "string_too_long"),
     ],
 )
 def test_register_rejects_value_over_limit(client, field, value, error_type):
@@ -65,7 +65,7 @@ def test_register_rejects_value_over_limit(client, field, value, error_type):
         ("email", email_of_length(254)),
         ("password", "x" * 128),
         ("full_name", "x" * 100),
-        ("phone", "6" * 20),
+        ("phone", "+34" + " " * 18 + "612345678"),
     ],
 )
 def test_register_accepts_value_at_limit(client, field, value):
