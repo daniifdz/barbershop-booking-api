@@ -9,6 +9,10 @@ from app.security import hash_password
 
 from decimal import Decimal
 
+# Fictitious: from Ofcom's range reserved for drama (07700 900000-900999).
+ADMIN_PHONE = "+447700900000"
+
+
 def seed_admin(db: Session, email:str, password:str) -> None:
     existing = db.scalar(select(User).where(User.email ==email))
     if existing is not None:
@@ -20,7 +24,7 @@ def seed_admin(db: Session, email:str, password:str) -> None:
             email = email,
             password_hash = hash_password(password),
             full_name = "admin",
-            phone = "000000000",
+            phone = ADMIN_PHONE,
             role="admin"
         )
     )
