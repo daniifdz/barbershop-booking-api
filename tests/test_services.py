@@ -89,3 +89,14 @@ def test_list_services_empty(client):
     # Comprobar
     assert response.status_code == 200
     assert response.json() == []
+
+
+@pytest.mark.parametrize("active", [True, False])
+def test_create_service_with_taken_name_returns_409(client, db_session, active):
+    create_user(client, db_session, "admin@example.com", role="admin")
+    headers = auth_headers(client, "admin@example.com")
+    make_service(db_session, name=SERVICE["name"], active=active)
+
+    response = client.post("/services", json=SERVICE, headers=headers)
+
+    assert response.status_code == 409

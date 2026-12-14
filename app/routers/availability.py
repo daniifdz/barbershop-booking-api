@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.booking import available_slots
 from app.config import SHOP_TIMEZONE
 from app.database import get_db
+from app.dates import MAX_DATE, MIN_DATE
 from app.models import Appointment, Barber, BarberSchedule, Service
 from app.schemas.availability import AvailabilityRead
 
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/barbers", tags=["availability"])
 def get_availability(
     barber_id: PathId,
     service_id: QueryId,
-    day: date = Query(alias="date", ge=date(2000, 1, 1), le=date(2100, 12, 31)),
+    day: date = Query(alias="date", ge=MIN_DATE, le=MAX_DATE),
     db: Session = Depends(get_db),
 ):
     barber = db.get(Barber, barber_id)
