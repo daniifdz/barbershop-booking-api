@@ -220,7 +220,7 @@ def test_appointment_belongs_to_authenticated_user(client, db_session):
     assert appointment.user_id == client_id
 
 
-# 9999-12-31 es viernes. Cada valor desborda datetime en un cálculo distinto.
+# 9999-12-31 es viernes. Cada valor desbordaba datetime en un cálculo distinto.
 @pytest.mark.parametrize(
     "starts_at",
     [

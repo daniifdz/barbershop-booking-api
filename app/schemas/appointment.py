@@ -1,4 +1,5 @@
-from pydantic import BaseModel, ConfigDict, AwareDatetime
+from pydantic import BaseModel, ConfigDict, AwareDatetime, Field
+from app.dates import END_DATETIME, MIN_DATETIME
 from app.ids import BodyId
 
 class AppointmentCreate(BaseModel):
@@ -6,7 +7,7 @@ class AppointmentCreate(BaseModel):
 
     barber_id: BodyId
     service_id: BodyId
-    starts_at: AwareDatetime
+    starts_at: AwareDatetime = Field(ge=MIN_DATETIME, lt=END_DATETIME)
     
     
 class AppointmentRead(BaseModel):
