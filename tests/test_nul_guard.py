@@ -18,6 +18,8 @@ EXCEPTIONS = {
     ("LoginRequest", "password"),
     # Its format regex allows only digits and separators, and has its own message.
     ("UserCreate", "phone"),
+    # Same as the login password: a password with NUL must still match (403, not 422).
+    ("DeleteAccountRequest", "password"),
 }
 
 

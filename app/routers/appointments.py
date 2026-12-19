@@ -9,7 +9,7 @@ from app.booking import booking_horizon, can_manage_appointment, fits_in_schedul
 from app.config import SHOP_TIMEZONE
 from app.database import get_db
 from app.dates import get_now
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, lock_active_user
 from app.models import Appointment, Barber, BarberSchedule, Service, User
 from app.schemas.appointment import AppointmentCreate, AppointmentRead
 
@@ -26,6 +26,9 @@ def create_appointment(
     current_user: User = Depends(get_current_user),
     now: datetime = Depends(get_now),
 ):
+    # Paso 0: el usuario sigue activo; el bloqueo espera a una baja en curso
+    lock_active_user(db, current_user.id)
+
     # Paso 1: barbero
     barber = db.get(Barber, data.barber_id)
     if barber is None or not barber.active:
