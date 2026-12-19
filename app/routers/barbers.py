@@ -21,6 +21,9 @@ def create_barber(data: BarberCreate, db: Session = Depends(get_db))-> Barber:
     user = db.get(User, data.user_id)
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "user not found")
+    # Before anything else, so an inactive user's role is never changed.
+    if not user.active:
+        raise HTTPException(status.HTTP_409_CONFLICT, "user is inactive")
     
     existing = db.scalar(select(Barber).where(Barber.user_id == data.user_id))
     
