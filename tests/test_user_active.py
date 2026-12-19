@@ -148,3 +148,34 @@ def test_active_migration_upgrades_and_downgrades(engine, alembic_config):
     assert column["nullable"] is False
     with engine.connect() as conn:
         assert conn.scalar(text("SELECT active FROM users")) is True
+
+
+def make_barber_request(client, db_session, user_active: bool):
+    create_user(client, db_session, "admin@example.com", role="admin")
+    headers = auth_headers(client, "admin@example.com")
+    user_id = create_user(client, db_session, EMAIL)
+    if not user_active:
+        deactivate(db_session, user_id)
+    body = {"user_id": user_id, "display_name": "Pedro"}
+    return user_id, client.post("/barbers", json=body, headers=headers)
+
+
+def test_inactive_user_cannot_become_a_barber(client, db_session):
+    user_id, response = make_barber_request(client, db_session, user_active=False)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "user is inactive"}
+    # No rollback: the app shares this session, so the query flushes any role
+    # change left in memory and a check made after changing the role is caught.
+    role = db_session.scalar(text("SELECT role FROM users WHERE id = :id"), {"id": user_id})
+    assert role == "client"
+    assert db_session.scalar(text("SELECT count(*) FROM barbers")) == 0
+
+
+def test_active_user_can_become_a_barber(client, db_session):
+    user_id, response = make_barber_request(client, db_session, user_active=True)
+
+    assert response.status_code == 201
+    db_session.rollback()
+    role = db_session.scalar(text("SELECT role FROM users WHERE id = :id"), {"id": user_id})
+    assert role == "barber"
