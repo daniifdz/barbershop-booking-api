@@ -24,7 +24,7 @@ FIELDS = [
     ("/auth/register", "email"),
     ("/auth/register", "password"),
     ("/auth/register", "full_name"),
-    # The login password is left out on purpose: it answers 401, see app/routers/auth.py.
+    # The login password is left out on purpose: it answers 401, see LoginRequest.
     ("/auth/login", "email"),
     ("/barbers", "display_name"),
     ("/services", "name"),

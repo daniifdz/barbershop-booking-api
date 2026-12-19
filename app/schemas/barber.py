@@ -1,10 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field
 from app.ids import BodyId
+from app.texts import NulFreeStr
+
 class BarberCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_id: BodyId
-    display_name:str = Field(min_length=1, max_length=100)
+    display_name: NulFreeStr = Field(min_length=1, max_length=100)
     
     
     
