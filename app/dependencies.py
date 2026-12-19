@@ -1,5 +1,6 @@
 import jwt
 from fastapi import Depends, HTTPException, status
+from sqlalchemy import select
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,17 @@ def get_current_user(
     if user is None or not user.active:
         raise _unauthorized()
     return user
+
+def lock_active_user(db: Session, user_id: int) -> None:
+    """Lock the user's row until the commit, and check it is still active.
+
+    get_current_user ran before this transaction's writes, so the account may
+    have been deleted since. Same 401 as an invalid token.
+    """
+    active = db.scalar(select(User.active).where(User.id == user_id).with_for_update())
+    if not active:
+        raise _unauthorized()
+
 
 def require_roles(*roles: str):
     allowed = {*roles, "admin"}
