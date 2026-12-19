@@ -1,7 +1,7 @@
 from decimal import Decimal
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, String, DateTime, func
+from sqlalchemy import CheckConstraint, String, DateTime, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -21,6 +21,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(
         String(20), default="client", server_default = "client"
     )
+    # Checked on every authenticated request; set to false in the database.
+    active: Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at:Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
