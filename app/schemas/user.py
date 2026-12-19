@@ -33,6 +33,11 @@ class LoginRequest(BaseModel):
     # No NUL check either: accounts registered before that rule must still log in.
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
     
+class DeleteAccountRequest(BaseModel):
+    # As in LoginRequest: no NUL check, so an old password with NUL still matches.
+    password: str = Field(max_length=MAX_PASSWORD_LENGTH)
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"

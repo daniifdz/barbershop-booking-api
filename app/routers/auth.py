@@ -1,11 +1,15 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.rate_limit import limit_login, limit_register
-from app.schemas.user import UserCreate, UserRead, LoginRequest, Token
+from app.account import delete_account
+from app.dates import get_now
+from app.rate_limit import limit_account_deletion, limit_login, limit_register
+from app.schemas.user import DeleteAccountRequest, UserCreate, UserRead, LoginRequest, Token
 
 from app.dependencies import get_current_user
 
@@ -71,3 +75,30 @@ def login(data:LoginRequest, request: Request, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserRead)
 def read_me(current_user: User = Depends(get_current_user)) -> User:
     return current_user
+
+
+@router.post(
+    "/me/delete", status_code=status.HTTP_204_NO_CONTENT, response_class=Response
+)
+def delete_me(
+    data: DeleteAccountRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
+) -> Response:
+    # First, as it costs nothing: their profiles hold other people's appointments.
+    if current_user.role != "client":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="barbers and admins cannot delete their account",
+        )
+    attempt_succeeded = limit_account_deletion(request, current_user.id)
+    if not verify_password(data.password, current_user.password_hash):
+        # 403, not 401: the token is valid, so clients must not drop the session.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="incorrect password"
+        )
+    attempt_succeeded()
+    delete_account(db, current_user, now)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
