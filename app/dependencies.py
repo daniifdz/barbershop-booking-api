@@ -34,7 +34,8 @@ def get_current_user(
     if user_id > MAX_ID:
         raise _unauthorized()
     user = db.get(User, user_id)
-    if user is None:
+    # Same answer for both, so a token does not reveal whether the account exists.
+    if user is None or not user.active:
         raise _unauthorized()
     return user
 

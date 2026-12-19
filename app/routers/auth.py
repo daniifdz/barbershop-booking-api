@@ -56,7 +56,8 @@ def login(data:LoginRequest, request: Request, db: Session = Depends(get_db)):
     #ataque de temporización
     password_ok = verify_password(data.password, password_hash)
 
-    if user is None or not password_ok:
+    # active is checked after hashing, so timing does not reveal a deactivated account.
+    if user is None or not password_ok or not user.active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="incorrect email or password",
