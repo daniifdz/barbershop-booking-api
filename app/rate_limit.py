@@ -32,6 +32,8 @@ LOGIN_PER_IP = Limit(10, 60)
 LOGIN_FAILURES_PER_EMAIL_AND_IP = Limit(5, 15 * 60)
 LOGIN_FAILURES_PER_EMAIL = Limit(50, 60 * 60)
 REGISTER_PER_IP = Limit(10, 60 * 60)
+ACCOUNT_DELETION_PER_IP = Limit(10, 60)
+ACCOUNT_DELETION_FAILURES_PER_USER = Limit(5, 15 * 60)
 
 
 @dataclass
@@ -188,5 +190,24 @@ def limit_login(request: Request, email: str) -> Callable[[], None]:
     def succeeded() -> None:
         limiter.forget(pair_key)
         limiter.release(email_key)
+
+    return succeeded
+
+
+def limit_account_deletion(request: Request, user_id: int) -> Callable[[], None]:
+    """Count an account deletion attempt; call the returned function if it succeeds.
+
+    As in limit_login: counted as a failure up front and taken back on success.
+    """
+    user_key = ("account-deletion-failures", user_id)
+    _enforce(
+        [
+            (("account-deletion", get_client_ip(request)), ACCOUNT_DELETION_PER_IP),
+            (user_key, ACCOUNT_DELETION_FAILURES_PER_USER),
+        ]
+    )
+
+    def succeeded() -> None:
+        limiter.release(user_key)
 
     return succeeded
