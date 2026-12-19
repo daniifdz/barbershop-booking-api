@@ -23,6 +23,7 @@ def test_users_table_has_expected_columns():
         "full_name",
         "phone",
         "role",
+        "active",
         "created_at",
     }
 
