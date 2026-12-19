@@ -110,3 +110,15 @@ def test_text_with_accents_is_accepted(send, safe_client, path, field):
     assert response.status_code in (200, 201)
     if field != "password":  # The only field that is never returned.
         assert response.json().get(field, value) == value
+
+
+def test_nul_in_login_password_is_a_wrong_password(safe_client, db_session):
+    # Not a 422: accounts registered before the rule must still get a plain 401.
+    create_user(safe_client, db_session, USER["email"])
+
+    response = safe_client.post(
+        "/auth/login", json={"email": USER["email"], "password": PASSWORD + "\u0000"}
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "incorrect email or password"}
