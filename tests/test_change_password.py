@@ -2,6 +2,10 @@ from tests.helpers import PASSWORD, auth_headers, create_user, setup_client_cont
 import pytest
 from sqlalchemy import text
 
+from app.dependencies import get_current_user
+from app.main import app
+from app.models import User
+
 EMAIL = "cliente@example.com" 
 NEW_PASSWORD = "a-different-passphrase-42"
 INCORRECT_PASSWORD = {"detail": "incorrect password"}
@@ -163,3 +167,24 @@ def test_ip_limit_counts_every_attempt(client, db_session, monkeypatch):
     assert response.status_code == 429
     assert response.json() == TOO_MANY
     assert 0 < int(response.headers["Retry-After"]) <= 60
+
+
+def test_changing_the_password_of_an_account_deleted_meanwhile_is_401(
+    client, db_session, engine
+):
+    client_id, _, _, headers = setup_client_context(client, db_session)
+    read_hash = text("SELECT password_hash FROM users WHERE id = :id")
+    before = db_session.scalar(read_hash, {"id": client_id})
+    # As stale_current_user in test_account_deletion.py: deactivated from another
+    # connection after this request passed authentication.
+    user = db_session.get(User, client_id)
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE users SET active = false WHERE id = :id"), {"id": client_id})
+    assert user.active is True
+    app.dependency_overrides[get_current_user] = lambda: user
+
+    response = change_password(client, headers)
+
+    assert response.status_code == 401
+    assert response.json() == INVALID_TOKEN
+    assert db_session.scalar(read_hash, {"id": client_id}) == before
