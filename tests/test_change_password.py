@@ -1,4 +1,4 @@
-from tests.helpers import PASSWORD, setup_client_context
+from tests.helpers import PASSWORD, auth_headers, setup_client_context
 import pytest
 
 EMAIL = "cliente@example.com" 
@@ -105,3 +105,18 @@ def test_response_is_not_cacheable(client, db_session):
 
     assert response.status_code == 204
     assert response.headers.get_list("cache-control") == ["no-store"]
+
+
+@pytest.mark.parametrize("email", ["admin@example.com", "pedro@example.com"])
+def test_barbers_and_admins_can_change_their_password(client, db_session, email):
+    # Unlike deleting the account, which answers them 409.
+    setup_client_context(client, db_session)
+    headers = auth_headers(client, email)
+
+    response = change_password(client, headers)
+
+    assert response.status_code == 204
+    new_login = client.post("/auth/login", json={"email": email, "password": NEW_PASSWORD})
+    assert new_login.status_code == 200
+    old_login = client.post("/auth/login", json={"email": email, "password": PASSWORD})
+    assert old_login.status_code == 401
