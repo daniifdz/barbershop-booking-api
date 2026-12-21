@@ -116,6 +116,11 @@ def change_my_password(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="incorrect password"
         )
+    if data.new_password == data.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="new password must be different from the current one",
+        )
     current_user.password_hash = hash_password(data.new_password)
 
     db.commit()
