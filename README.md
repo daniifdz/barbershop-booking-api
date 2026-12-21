@@ -117,6 +117,8 @@ Solo se limitan los endpoints de autenticación:
 | Registros | 10 por hora | IP |
 | Bajas de cuenta, todos los intentos | 10 por minuto | IP |
 | Bajas de cuenta con contraseña incorrecta | 5 en 15 minutos | usuario |
+| Cambios de contraseña, todos los intentos | 10 por minuto | IP |
+| Cambios de contraseña con la actual incorrecta | 5 en 15 minutos | usuario |
 
 Al superar un límite la API responde `429` con `{"detail": "too many requests"}` y la cabecera `Retry-After` (segundos).
 
@@ -174,6 +176,7 @@ Se guardan como máximo 10 000 claves. Al llenarse se eliminan primero las caduc
 | POST   | `/auth/login`                | público                   | Obtener un token de acceso                |
 | GET    | `/auth/me`                   | con sesión                | Usuario actual                            |
 | POST   | `/auth/me/delete`            | cliente (la suya)         | Borrar la cuenta propia                   |
+| POST   | `/auth/me/password`          | con sesión                | Cambiar la contraseña propia              |
 | GET    | `/services`                  | público                   | Listar los servicios activos              |
 | POST   | `/services`                  | admin                     | Crear un servicio                         |
 | GET    | `/barbers`                   | público                   | Listar barberos                           |
@@ -200,6 +203,7 @@ Se guardan como máximo 10 000 claves. Al llenarse se eliminan primero las caduc
 - **Usuarios desactivados.** Un usuario se desactiva desde la base de datos (`users.active = false`): eso le impide entrar y usar la API, porque `active` se comprueba en cada petición autenticada y su token deja de valer al momento con el mismo `401` que un token no válido, el login le responde el mismo `401` que a una contraseña incorrecta y no se le puede hacer barbero (`409`); sus citas se conservan. Para que un barbero deje de recibir reservas hay que poner también `barbers.active = false`. Un endpoint de administración para esto queda como mejora futura.
 - **Borrar la cuenta (RGPD).** `POST /auth/me/delete` con `{"password": "..."}` anonimiza la fila en lugar de borrarla, para conservar el historial de citas y las claves foráneas: email `deleted-<id>@deleted.invalid` (dominio reservado que `EmailStr` rechaza), nombre `Deleted user`, teléfono vacío, contraseña sustituida por el hash de un secreto descartado y `active = false`; se conservan `id`, `role` y `created_at`, y el email original queda libre para registrarse de nuevo. En la misma transacción se cancelan sus citas `confirmed` futuras (las pasadas y la que ya ha empezado se conservan). Responde `204`; `403` `"incorrect password"` si la contraseña no coincide (no `401`, para que el cliente no dé la sesión por caducada) y `409` si es barbero o admin, que no pueden borrarse con este endpoint. La baja y cada reserva bloquean la fila del usuario (`SELECT … FOR UPDATE`) y vuelven a comprobar que está activo, así que no se puede reservar a nombre de una cuenta que se está borrando; se prueba de forma determinista, sin un test de concurrencia real.
 - **Límites de la baja (aviso de privacidad).** Los datos originales siguen en las copias de seguridad y en el WAL de PostgreSQL hasta que rotan; al restaurar una copia hay que volver a aplicar las bajas posteriores, así que convendrá guardar los ids borrados. El email puede seguir hasta 1 hora en la memoria del límite de peticiones (como clave de fallos de login). Los logs del hosting y del proxy (IP y ruta) no se tocan.
+- **Cambiar la contraseña.** `POST /auth/me/password` con `{"current_password": "...", "new_password": "..."}` cambia la contraseña de quien tiene la sesión, sea cliente, barbero o admin. Responde `204`; `403` `"incorrect password"` si la actual no coincide (no `401`, para que el cliente no cierre la sesión) y `422` si la nueva incumple las reglas del registro (entre 8 y 128 caracteres, sin NUL) o es igual a la actual. Se admiten 5 fallos por usuario en 15 minutos y 10 intentos por minuto por IP; un intento con la contraseña actual correcta se descuenta de los fallos del usuario, pero no de los de la IP. Limitación conocida: los tokens ya emitidos siguen siendo válidos hasta que caducan (30 minutos), también en otros dispositivos; revocarlos es el issue [#51](https://github.com/daniifdz/barbershop-booking-api/issues/51).
 - **Lógica de negocio pura.** Los cálculos de horario y de huecos son funciones simples, probadas con tests unitarios sin base de datos.
 
 ## Ejecutar los tests
