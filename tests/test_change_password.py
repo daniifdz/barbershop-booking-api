@@ -96,3 +96,12 @@ def test_without_token_is_401(client):
 
     assert response.status_code == 401
     assert response.json() == INVALID_TOKEN
+
+
+def test_response_is_not_cacheable(client, db_session):
+    _, _, _, headers = setup_client_context(client, db_session)
+
+    response = change_password(client, headers)
+
+    assert response.status_code == 204
+    assert response.headers.get_list("cache-control") == ["no-store"]
