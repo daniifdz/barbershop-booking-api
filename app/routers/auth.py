@@ -11,7 +11,7 @@ from app.dates import get_now
 from app.rate_limit import limit_account_deletion, limit_login, limit_register, limit_password_change
 from app.schemas.user import DeleteAccountRequest, UserCreate, UserRead, LoginRequest, Token, ChangePasswordRequest
 
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, lock_active_user
 
 from app.security import (
     DUMMY_HASH,
@@ -124,6 +124,8 @@ def change_my_password(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="new password must be different from the current one",
         )
+    # As in delete_account: the account may have been deleted since authentication.
+    lock_active_user(db, current_user.id)
     current_user.password_hash = hash_password(data.new_password)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
