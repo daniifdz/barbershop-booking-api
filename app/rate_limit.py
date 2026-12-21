@@ -34,6 +34,8 @@ LOGIN_FAILURES_PER_EMAIL = Limit(50, 60 * 60)
 REGISTER_PER_IP = Limit(10, 60 * 60)
 ACCOUNT_DELETION_PER_IP = Limit(10, 60)
 ACCOUNT_DELETION_FAILURES_PER_USER = Limit(5, 15 * 60)
+PASSWORD_CHANGE_PER_IP = Limit(10, 60)
+PASSWORD_CHANGE_FAILURES_PER_USER = Limit(5, 15 * 60)
 
 
 @dataclass
@@ -204,6 +206,25 @@ def limit_account_deletion(request: Request, user_id: int) -> Callable[[], None]
         [
             (("account-deletion", get_client_ip(request)), ACCOUNT_DELETION_PER_IP),
             (user_key, ACCOUNT_DELETION_FAILURES_PER_USER),
+        ]
+    )
+
+    def succeeded() -> None:
+        limiter.release(user_key)
+
+    return succeeded
+
+
+def limit_password_change(request: Request, user_id: int) -> Callable[[], None]:
+    """Count a password change attempt; call the returned function if it succeeds.
+
+    As in limit_account_deletion: counted as a failure up front and taken back on success.
+    """
+    user_key = ("password-change-failures", user_id)
+    _enforce(
+        [
+            (("password-change", get_client_ip(request)), PASSWORD_CHANGE_PER_IP),
+            (user_key, PASSWORD_CHANGE_FAILURES_PER_USER),
         ]
     )
 

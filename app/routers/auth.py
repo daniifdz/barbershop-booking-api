@@ -8,7 +8,7 @@ from app.database import get_db
 from app.models import User
 from app.account import delete_account
 from app.dates import get_now
-from app.rate_limit import limit_account_deletion, limit_login, limit_register
+from app.rate_limit import limit_account_deletion, limit_login, limit_register, limit_password_change
 from app.schemas.user import DeleteAccountRequest, UserCreate, UserRead, LoginRequest, Token, ChangePasswordRequest
 
 from app.dependencies import get_current_user
@@ -109,19 +109,21 @@ def delete_me(
 )
 def change_my_password(
     data: ChangePasswordRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
+    attempt_succeeded = limit_password_change(request, current_user.id)
     if not verify_password(data.current_password, current_user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="incorrect password"
         )
+    attempt_succeeded()
     if data.new_password == data.current_password:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="new password must be different from the current one",
         )
     current_user.password_hash = hash_password(data.new_password)
-
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
