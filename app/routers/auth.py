@@ -112,6 +112,11 @@ def change_my_password(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
+    if not verify_password(data.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="incorrect password"
+        )
     current_user.password_hash = hash_password(data.new_password)
+
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
