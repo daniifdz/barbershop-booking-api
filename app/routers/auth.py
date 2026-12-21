@@ -8,10 +8,10 @@ from app.database import get_db
 from app.models import User
 from app.account import delete_account
 from app.dates import get_now
-from app.rate_limit import limit_account_deletion, limit_login, limit_register
-from app.schemas.user import DeleteAccountRequest, UserCreate, UserRead, LoginRequest, Token
+from app.rate_limit import limit_account_deletion, limit_login, limit_register, limit_password_change
+from app.schemas.user import DeleteAccountRequest, UserCreate, UserRead, LoginRequest, Token, ChangePasswordRequest
 
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, lock_active_user
 
 from app.security import (
     DUMMY_HASH,
@@ -101,4 +101,32 @@ def delete_me(
         )
     attempt_succeeded()
     delete_account(db, current_user, now)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/me/password", status_code=status.HTTP_204_NO_CONTENT, response_class=Response
+)
+def change_my_password(
+    data: ChangePasswordRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    attempt_succeeded = limit_password_change(request, current_user.id)
+    if not verify_password(data.current_password, current_user.password_hash):
+        # 403, not 401: the token is valid, so clients must not drop the session.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="incorrect password"
+        )
+    attempt_succeeded()
+    if data.new_password == data.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="new password must be different from the current one",
+        )
+    # As in delete_account: the account may have been deleted since authentication.
+    lock_active_user(db, current_user.id)
+    current_user.password_hash = hash_password(data.new_password)
+    db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

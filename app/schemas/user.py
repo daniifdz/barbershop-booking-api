@@ -38,6 +38,11 @@ class DeleteAccountRequest(BaseModel):
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(max_length=MAX_PASSWORD_LENGTH)
+    new_password: NulFreeStr = Field(min_length=8, max_length=MAX_PASSWORD_LENGTH)
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
