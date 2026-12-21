@@ -1,5 +1,6 @@
 from tests.helpers import PASSWORD, auth_headers, setup_client_context
 import pytest
+from sqlalchemy import text
 
 EMAIL = "cliente@example.com" 
 NEW_PASSWORD = "a-different-passphrase-42"
@@ -120,3 +121,22 @@ def test_barbers_and_admins_can_change_their_password(client, db_session, email)
     assert new_login.status_code == 200
     old_login = client.post("/auth/login", json={"email": email, "password": PASSWORD})
     assert old_login.status_code == 401
+
+
+def test_inactive_user_gets_the_invalid_token_401_and_keeps_the_password(client, db_session):
+    client_id, _, _, headers = setup_client_context(client, db_session)
+    # Plain SQL, so the session's cached objects cannot hide what is stored.
+    read_hash = text("SELECT password_hash FROM users WHERE id = :id")
+    before = db_session.scalar(read_hash, {"id": client_id})
+    db_session.execute(
+        text("UPDATE users SET active = false WHERE id = :id"), {"id": client_id}
+    )
+    db_session.commit()
+
+    inactive = change_password(client, headers)
+    invalid = change_password(client, {"Authorization": "Bearer not-a-real-token"})
+
+    assert db_session.scalar(read_hash, {"id": client_id}) == before
+    assert inactive.status_code == invalid.status_code == 401
+    assert inactive.json() == invalid.json() == INVALID_TOKEN
+    assert inactive.headers["WWW-Authenticate"] == invalid.headers["WWW-Authenticate"]
