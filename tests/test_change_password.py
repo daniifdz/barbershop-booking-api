@@ -1,4 +1,4 @@
-from tests.helpers import PASSWORD, auth_headers, setup_client_context
+from tests.helpers import PASSWORD, auth_headers, create_user, setup_client_context
 import pytest
 from sqlalchemy import text
 
@@ -140,3 +140,26 @@ def test_inactive_user_gets_the_invalid_token_401_and_keeps_the_password(client,
     assert inactive.status_code == invalid.status_code == 401
     assert inactive.json() == invalid.json() == INVALID_TOKEN
     assert inactive.headers["WWW-Authenticate"] == invalid.headers["WWW-Authenticate"]
+
+
+def test_ip_limit_counts_every_attempt(client, db_session, monkeypatch):
+    setup_client_context(client, db_session)
+    tokens = []
+    for number in range(3):
+        email = f"c{number}@example.com"
+        create_user(client, db_session, email)
+        tokens.append(auth_headers(client, email))
+    # 4 + 4 + 2 attempts: no user reaches 5 failures, the IP reaches 10.
+    for headers, attempts in zip(tokens, (4, 4, 2)):
+        for _ in range(attempts):
+            assert change_password(client, headers, current="mala-123").status_code == 403
+
+    monkeypatch.setattr(
+        "app.routers.auth.verify_password",
+        lambda *args: pytest.fail("the password must not be checked"),
+    )
+    response = change_password(client, tokens[2])
+
+    assert response.status_code == 429
+    assert response.json() == TOO_MANY
+    assert 0 < int(response.headers["Retry-After"]) <= 60
