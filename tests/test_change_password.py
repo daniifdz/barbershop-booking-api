@@ -1,7 +1,9 @@
 from tests.helpers import PASSWORD, setup_client_context
+import pytest
 
 EMAIL = "cliente@example.com" 
 NEW_PASSWORD = "a-different-passphrase-42"
+INCORRECT_PASSWORD = {"detail": "incorrect password"}
 
 
 
@@ -26,3 +28,31 @@ def test_client_changes_their_password(client, db_session):
     assert response.content == b""
     assert login(client, NEW_PASSWORD).status_code == 200
     assert login(client, PASSWORD).status_code == 401
+    
+    
+
+def test_wrong_current_password_is_403_and_changes_nothing(client, db_session):
+    _, _, _, headers = setup_client_context(client, db_session)
+
+    response = change_password(client, headers, current="not-the-password")
+
+    assert response.status_code == 403
+    assert response.json() == INCORRECT_PASSWORD
+    assert login(client, PASSWORD).status_code == 200
+    assert login(client, NEW_PASSWORD).status_code == 401
+    assert client.get("/auth/me", headers=headers).status_code == 200
+    
+    
+@pytest.mark.parametrize(
+    "new",
+    ["Zq9-xx", "Zq9-" + "x" * 130, "Zq9-valid-password\x00with-nul"],
+    ids=["too-short", "too-long", "nul"],
+)
+def test_invalid_new_password_is_422_and_changes_nothing(client, db_session, new):
+    _, _, _, headers = setup_client_context(client, db_session)
+
+    response = change_password(client, headers, new=new)
+
+    assert response.status_code == 422
+    assert "Zq9-" not in response.text  
+    assert login(client, PASSWORD).status_code == 200
