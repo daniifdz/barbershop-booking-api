@@ -4,6 +4,7 @@ import pytest
 EMAIL = "cliente@example.com" 
 NEW_PASSWORD = "a-different-passphrase-42"
 INCORRECT_PASSWORD = {"detail": "incorrect password"}
+INVALID_TOKEN = {"detail": "invalid or missing token"}
 TOO_MANY = {"detail": "too many requests"}
 
 
@@ -88,4 +89,10 @@ def test_a_successful_change_is_taken_back_from_the_count(client, db_session):
     response = change_password(client, headers, current="otra-clave-123")
 
     assert response.status_code == 403
-    
+
+
+def test_without_token_is_401(client):
+    response = change_password(client, headers=None)
+
+    assert response.status_code == 401
+    assert response.json() == INVALID_TOKEN
