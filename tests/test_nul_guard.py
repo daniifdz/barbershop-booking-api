@@ -20,6 +20,8 @@ EXCEPTIONS = {
     ("UserCreate", "phone"),
     # Same as the login password: a password with NUL must still match (403, not 422).
     ("DeleteAccountRequest", "password"),
+    # Same: the current password is only compared with the hash (403, not 422).
+    ("ChangePasswordRequest", "current_password"),
 }
 
 

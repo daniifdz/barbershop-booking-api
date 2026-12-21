@@ -9,7 +9,7 @@ from app.models import User
 from app.account import delete_account
 from app.dates import get_now
 from app.rate_limit import limit_account_deletion, limit_login, limit_register
-from app.schemas.user import DeleteAccountRequest, UserCreate, UserRead, LoginRequest, Token
+from app.schemas.user import DeleteAccountRequest, UserCreate, UserRead, LoginRequest, Token, ChangePasswordRequest
 
 from app.dependencies import get_current_user
 
@@ -101,4 +101,17 @@ def delete_me(
         )
     attempt_succeeded()
     delete_account(db, current_user, now)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/me/password", status_code=status.HTTP_204_NO_CONTENT, response_class=Response
+)
+def change_my_password(
+    data: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    current_user.password_hash = hash_password(data.new_password)
+    db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
