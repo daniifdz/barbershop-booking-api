@@ -8,7 +8,7 @@ from app.dependencies import get_current_user
 from app.main import app
 from app.models import User
 
-EMAIL = "cliente@example.com" 
+EMAIL = "cliente@example.com"
 NEW_PASSWORD = "a-different-passphrase-42"
 INCORRECT_PASSWORD = {"detail": "incorrect password"}
 INVALID_TOKEN = {"detail": "invalid or missing token"}
@@ -22,22 +22,22 @@ def change_password(client, headers, current=PASSWORD, new=NEW_PASSWORD, **kwarg
         headers=headers,
         **kwargs,
     )
-    
+
 def login(client, password):
-    return client.post("/auth/login", json={"email": EMAIL, "password": password})    
+    return client.post("/auth/login", json={"email": EMAIL, "password": password})
 
 
 def test_client_changes_their_password(client, db_session):
     _, _, _, headers = setup_client_context(client, db_session)
-    
+
     response = change_password(client, headers)
 
     assert response.status_code == 204
     assert response.content == b""
     assert login(client, NEW_PASSWORD).status_code == 200
     assert login(client, PASSWORD).status_code == 401
-    
-    
+
+
 
 def test_wrong_current_password_is_403_and_changes_nothing(client, db_session):
     _, _, _, headers = setup_client_context(client, db_session)
@@ -49,8 +49,8 @@ def test_wrong_current_password_is_403_and_changes_nothing(client, db_session):
     assert login(client, PASSWORD).status_code == 200
     assert login(client, NEW_PASSWORD).status_code == 401
     assert client.get("/auth/me", headers=headers).status_code == 200
-    
-    
+
+
 @pytest.mark.parametrize(
     "new",
     ["Zq9-xx", "Zq9-" + "x" * 130, "Zq9-valid-password\x00with-nul"],
@@ -62,10 +62,10 @@ def test_invalid_new_password_is_422_and_changes_nothing(client, db_session, new
     response = change_password(client, headers, new=new)
 
     assert response.status_code == 422
-    assert "Zq9-" not in response.text  
+    assert "Zq9-" not in response.text
     assert login(client, PASSWORD).status_code == 200
-    
-    
+
+
 def test_new_password_equal_to_the_current_one_is_422(client, db_session):
     _, _, _, headers = setup_client_context(client, db_session)
 
@@ -73,8 +73,8 @@ def test_new_password_equal_to_the_current_one_is_422(client, db_session):
 
     assert response.status_code == 422
     assert PASSWORD not in response.text
-    
-    
+
+
 def test_five_wrong_current_passwords_block_that_user(client, db_session):
     _, _, _, headers = setup_client_context(client, db_session)
     for _ in range(5):

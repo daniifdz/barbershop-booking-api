@@ -115,6 +115,7 @@ def change_my_password(
 ) -> Response:
     attempt_succeeded = limit_password_change(request, current_user.id)
     if not verify_password(data.current_password, current_user.password_hash):
+        # 403, not 401: the token is valid, so clients must not drop the session.
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="incorrect password"
         )
