@@ -4,7 +4,7 @@ import pytest
 EMAIL = "cliente@example.com" 
 NEW_PASSWORD = "a-different-passphrase-42"
 INCORRECT_PASSWORD = {"detail": "incorrect password"}
-
+TOO_MANY = {"detail": "too many requests"}
 
 
 def change_password(client, headers, current=PASSWORD, new=NEW_PASSWORD, **kwargs):
@@ -65,3 +65,27 @@ def test_new_password_equal_to_the_current_one_is_422(client, db_session):
 
     assert response.status_code == 422
     assert PASSWORD not in response.text
+    
+    
+def test_five_wrong_current_passwords_block_that_user(client, db_session):
+    _, _, _, headers = setup_client_context(client, db_session)
+    for _ in range(5):
+        assert change_password(client, headers, current="otra-clave-123").status_code == 403
+
+    response = change_password(client, headers)
+
+    assert response.status_code == 429
+    assert response.json() == TOO_MANY
+    assert 0 < int(response.headers["Retry-After"]) <= 900
+
+
+def test_a_successful_change_is_taken_back_from_the_count(client, db_session):
+    _, _, _, headers = setup_client_context(client, db_session)
+    for _ in range(4):
+        assert change_password(client, headers, current="otra-clave-123").status_code == 403
+    assert change_password(client, headers).status_code == 204
+
+    response = change_password(client, headers, current="otra-clave-123")
+
+    assert response.status_code == 403
+    
