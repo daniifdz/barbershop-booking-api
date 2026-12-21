@@ -1,3 +1,5 @@
+import logging
+
 from tests.helpers import PASSWORD, auth_headers, create_user, setup_client_context
 import pytest
 from sqlalchemy import text
@@ -198,3 +200,31 @@ def test_nul_in_the_current_password_is_a_wrong_password(client, db_session):
 
     assert response.status_code == 403
     assert response.json() == INCORRECT_PASSWORD
+
+
+@pytest.mark.parametrize(
+    ("current", "new", "status"),
+    [
+        (PASSWORD, "SENTINEL-new-5b1e", 204),
+        ("SENTINEL-wrong-5b1e", "SENTINEL-new-5b1e", 403),
+        (PASSWORD, "SENTINEL-new-5b1e" + "x" * 128, 422),
+        (PASSWORD, PASSWORD, 422),
+    ],
+    ids=["success", "wrong-current", "invalid-new", "same-as-current"],
+)
+def test_passwords_are_not_in_the_response_or_logs(
+    client, db_session, caplog, current, new, status
+):
+    _, _, _, headers = setup_client_context(client, db_session)
+    caplog.clear()
+    # INFO everywhere, as in production; DEBUG for the app's own loggers.
+    caplog.set_level(logging.INFO)
+    caplog.set_level(logging.DEBUG, logger="app")
+
+    response = change_password(client, headers, current=current, new=new)
+
+    assert response.status_code == status
+    assert caplog.records  # Guards against passing because nothing was logged.
+    for value in (current, new):
+        assert value not in response.text
+        assert value not in caplog.text
