@@ -188,3 +188,13 @@ def test_changing_the_password_of_an_account_deleted_meanwhile_is_401(
     assert response.status_code == 401
     assert response.json() == INVALID_TOKEN
     assert db_session.scalar(read_hash, {"id": client_id}) == before
+
+
+def test_nul_in_the_current_password_is_a_wrong_password(client, db_session):
+    # As in the login: no NUL check, so an old password with NUL is not a 422.
+    _, _, _, headers = setup_client_context(client, db_session)
+
+    response = change_password(client, headers, current=PASSWORD + "\u0000")
+
+    assert response.status_code == 403
+    assert response.json() == INCORRECT_PASSWORD
