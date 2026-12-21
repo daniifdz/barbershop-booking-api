@@ -2,7 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.config import get_settings
+from app.config import get_database_url, get_settings
+from app.database import get_engine
 from app.main import app
 
 
@@ -67,3 +68,20 @@ def test_app_does_not_start_with_an_invalid_booking_horizon(monkeypatch, days):
     with pytest.raises(ValidationError, match="booking_horizon_days"), TestClient(app):
         pass
 
+
+def test_engine_does_not_need_the_jwt_secret(monkeypatch):
+    # Administration scripts connect without the API's signing key.
+    monkeypatch.delenv("JWT_SECRET_KEY")
+    get_engine.cache_clear()
+
+    try:
+        assert get_engine().url.host == "localhost"
+    finally:
+        get_engine.cache_clear()
+
+
+def test_missing_database_url_is_an_error(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL")
+
+    with pytest.raises(ValidationError, match="database_url"):
+        get_database_url()
