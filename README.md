@@ -223,7 +223,7 @@ try {
 }
 ```
 
-1. Cuando pida `DATABASE_URL`, pega la cadena de conexión de la instancia (`postgresql://USUARIO:CONTRASEÑA@SERVIDOR/BASE`). Se escribe oculta, no queda en el historial y la variable se borra al terminar. Si `Ctrl+V` no funciona, pega con el botón derecho.
+1. Cuando pida `DATABASE_URL`, pega la cadena de conexión de la instancia (`postgresql://USUARIO:CONTRASEÑA@SERVIDOR/BASE`). La URL que da Neon vale tal cual, con sus parámetros finales (`?sslmode=require...`); copia solo la URL, sin el comando `psql` ni comillas. También vale `postgresql+psycopg://`, pero no `postgres://`: en ese caso cambia el principio por `postgresql://`. Se escribe oculta, no queda en el historial y la variable se borra al terminar. Si `Ctrl+V` no funciona, pega con el botón derecho.
 2. El script muestra el servidor, la base de datos y el id y el nombre de la cuenta. Comprueba que son los correctos.
 3. Escribe otra vez el email para confirmar. Con cualquier otra respuesta no cambia nada.
 4. La contraseña temporal aparece una sola vez. Si la pierdes, vuelve a ejecutar el script: genera otra y la anterior deja de valer.
