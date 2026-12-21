@@ -56,3 +56,12 @@ def test_invalid_new_password_is_422_and_changes_nothing(client, db_session, new
     assert response.status_code == 422
     assert "Zq9-" not in response.text  
     assert login(client, PASSWORD).status_code == 200
+    
+    
+def test_new_password_equal_to_the_current_one_is_422(client, db_session):
+    _, _, _, headers = setup_client_context(client, db_session)
+
+    response = change_password(client, headers, new=PASSWORD)
+
+    assert response.status_code == 422
+    assert PASSWORD not in response.text
