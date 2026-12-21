@@ -5,12 +5,12 @@ from sqlalchemy import Engine, create_engine
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.config import get_settings
+from app.config import get_database_url
 
 @lru_cache
 def get_engine() -> Engine:
     return create_engine(
-        get_settings().database_url, pool_pre_ping=True, hide_parameters=True
+        get_database_url(), pool_pre_ping=True, hide_parameters=True
     )
 
 @lru_cache

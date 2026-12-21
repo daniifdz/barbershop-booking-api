@@ -206,6 +206,36 @@ Se guardan como máximo 10 000 claves. Al llenarse se eliminan primero las caduc
 - **Cambiar la contraseña.** `POST /auth/me/password` con `{"current_password": "...", "new_password": "..."}` cambia la contraseña de quien tiene la sesión, sea cliente, barbero o admin. Responde `204`; `403` `"incorrect password"` si la actual no coincide (no `401`, para que el cliente no cierre la sesión) y `422` si la nueva incumple las reglas del registro (entre 8 y 128 caracteres, sin NUL) o es igual a la actual. Se admiten 5 fallos por usuario en 15 minutos y 10 intentos por minuto por IP; un intento con la contraseña actual correcta se descuenta de los fallos del usuario, pero no de los de la IP. Limitación conocida: los tokens ya emitidos siguen siendo válidos hasta que caducan (30 minutos), también en otros dispositivos; revocarlos es el issue [#51](https://github.com/daniifdz/barbershop-booking-api/issues/51).
 - **Lógica de negocio pura.** Los cálculos de horario y de huecos son funciones simples, probadas con tests unitarios sin base de datos.
 
+## Operación
+
+### Restablecer una contraseña olvidada
+
+No hay envío de correos: cuando alguien olvida su contraseña, el administrador le pone una temporal desde su PC con un script y se la pasa por un canal privado (por ejemplo, WhatsApp). Sirve para cualquier cuenta activa, sea cliente, barbero o admin.
+
+Desde la raíz del repositorio, con el entorno virtual activado y las dependencias instaladas, pega este bloque en PowerShell con el email de la cuenta:
+
+```powershell
+try {
+  $env:DATABASE_URL = [Net.NetworkCredential]::new("", (Read-Host "DATABASE_URL" -AsSecureString)).Password
+  python -m app.reset_password cliente@example.com
+} finally {
+  Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+}
+```
+
+1. Cuando pida `DATABASE_URL`, pega la cadena de conexión de la instancia (`postgresql://USUARIO:CONTRASEÑA@SERVIDOR/BASE`). La URL que da Neon vale tal cual, con sus parámetros finales (`?sslmode=require...`); copia solo la URL, sin el comando `psql` ni comillas. También vale `postgresql+psycopg://`, pero no `postgres://`: en ese caso cambia el principio por `postgresql://`. Se escribe oculta, no queda en el historial y la variable se borra al terminar. Si `Ctrl+V` no funciona, pega con el botón derecho.
+2. El script muestra el servidor, la base de datos y el id y el nombre de la cuenta. Comprueba que son los correctos.
+3. Escribe otra vez el email para confirmar. Con cualquier otra respuesta no cambia nada.
+4. La contraseña temporal aparece una sola vez. Si la pierdes, vuelve a ejecutar el script: genera otra y la anterior deja de valer.
+
+Si el email no existe o la cuenta está inactiva o borrada, el script da un error, no cambia nada y termina con un código distinto de 0.
+
+- **Nunca pegues la cadena de conexión en un chat, un issue o un commit**, ni la escribas directamente en un comando: da acceso a toda la base de datos. El script solo la lee de `DATABASE_URL`, no del archivo `.env`, y no necesita `JWT_SECRET_KEY`.
+- **Comprueba la identidad** de quien pide el cambio antes de darle la contraseña.
+- **El cliente debe cambiar la temporal en cuanto entre**, con `POST /auth/me/password`. La API no puede obligarle, y hasta entonces cualquiera que lea el chat puede entrar en la cuenta.
+- **Los tokens antiguos siguen valiendo** hasta que caducan (30 minutos como máximo), también en otros dispositivos; revocarlos es el issue [#51](https://github.com/daniifdz/barbershop-booking-api/issues/51). Si alguien ha entrado en la cuenta sin permiso, restablecer la contraseña no lo expulsa al momento.
+- Si el cliente falló varias veces antes de pedir ayuda, el login puede responderle `429` durante unos 15 minutos aunque la temporal sea correcta (ver [Límite de peticiones](#límite-de-peticiones)).
+
 ## Ejecutar los tests
 
 Los tests de integración usan un PostgreSQL real. `docker compose` crea una base de datos `barbershop_test` en el primer arranque. Apunta los tests a ella y ejecuta pytest:

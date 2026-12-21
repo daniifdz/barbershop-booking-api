@@ -15,11 +15,14 @@ DEFAULT_BOOKING_HORIZON_DAYS = 90
 MAX_BOOKING_HORIZON_DAYS = 365
 
 
-class Settings(BaseSettings):
+class DatabaseSettings(BaseSettings):
     # Validation errors must never echo secrets into the logs.
     model_config = SettingsConfigDict(hide_input_in_errors=True)
 
     database_url: str
+
+
+class Settings(DatabaseSettings):
     jwt_secret_key: str
     jwt_algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = 30
@@ -41,6 +44,11 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     return Settings()
+
+
+def get_database_url() -> str:
+    """On its own, so that connecting does not require the API's JWT_SECRET_KEY."""
+    return DatabaseSettings().database_url
 
 
 def get_client_ip_header() -> str:
