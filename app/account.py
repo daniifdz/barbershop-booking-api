@@ -1,14 +1,25 @@
+import logging
 import secrets
 from datetime import datetime
 
-from sqlalchemy import update
+from fastapi import HTTPException
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.dependencies import lock_active_user
 from app.models import Appointment, User
 from app.security import hash_password
 
+logger = logging.getLogger("app.account")
+
 DELETED_NAME = "Deleted user"
+TEMPORARY_PASSWORD_LENGTH = 12
+# Letters and digits without the ones that look alike: 0 O 1 l I.
+TEMPORARY_PASSWORD_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+class NoActiveAccountError(Exception):
+    """The email has no account, or its account is inactive or deleted."""
 
 
 def anonymize_user(user: User) -> None:
@@ -42,3 +53,32 @@ def delete_account(db: Session, user: User, now: datetime) -> None:
     except Exception:
         db.rollback()
         raise
+
+
+def find_active_user(db: Session, email: str) -> User:
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    if user is None or not user.active:
+        raise NoActiveAccountError
+    return user
+
+
+def reset_password(db: Session, email: str) -> str:
+    """Set a random temporary password and return it; it is not kept anywhere else."""
+    password = "".join(
+        secrets.choice(TEMPORARY_PASSWORD_ALPHABET)
+        for _ in range(TEMPORARY_PASSWORD_LENGTH)
+    )
+    try:
+        user = find_active_user(db, email)
+        # As in delete_account: the account may be being deleted at the same time.
+        lock_active_user(db, user.id)
+        user.password_hash = hash_password(password)
+        db.commit()
+    except HTTPException:  # How lock_active_user reports an inactive account.
+        db.rollback()
+        raise NoActiveAccountError from None
+    except Exception:
+        db.rollback()
+        raise
+    logger.info("temporary password set for user %s", user.id)
+    return password
