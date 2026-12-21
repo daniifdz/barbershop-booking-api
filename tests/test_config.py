@@ -50,6 +50,14 @@ def test_app_does_not_start_with_a_weak_jwt_secret(monkeypatch):
         pass
 
 
+def test_app_does_not_start_without_the_jwt_secret(monkeypatch):
+    monkeypatch.delenv("JWT_SECRET_KEY")
+
+    # Entering the client runs the application startup.
+    with pytest.raises(ValidationError, match="jwt_secret_key"), TestClient(app):
+        pass
+
+
 def test_booking_horizon_defaults_to_90_days():
     assert get_settings().booking_horizon_days == 90
 
