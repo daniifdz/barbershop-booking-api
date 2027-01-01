@@ -12,6 +12,8 @@ class ScheduleDay(BaseModel):
     
     @model_validator(mode="after")
     def check_end_after_start(self):
+        if self.start_time.tzinfo is not None or self.end_time.tzinfo is not None:
+            raise ValueError("Schedule times must be local times without a timezone")
         if self.end_time <= self.start_time:
             raise ValueError("end_time must be after start_time")
         return self

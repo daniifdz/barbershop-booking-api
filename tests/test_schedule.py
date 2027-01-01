@@ -1,6 +1,6 @@
-from tests.helpers import auth_headers, create_barber, create_user
 import pytest
 
+from tests.helpers import auth_headers, create_barber, create_user
 
 DAY = {"weekday": 0, "start_time": "09:00", "end_time": "14:00"}
 EXPECTED_DAY = {"weekday": 0, "start_time": "09:00:00", "end_time": "14:00:00"}
@@ -144,3 +144,17 @@ def test_get_schedule_of_unknown_barber_returns_404(client):
     response = client.get("/barbers/9999/schedule")
 
     assert response.status_code == 404
+
+@pytest.mark.parametrize(
+    "start, end",
+    [("10:00", "12:00+02:00"), ("10:00Z", "12:00"), ("10:00+02:00", "12:00+02:00")],
+)
+def test_schedule_rejects_timezone_offsets(client, db_session, start, end):
+    headers, barber_id = admin_and_barber(client, db_session)
+    url = f"/barbers/{barber_id}/schedule"
+    day = {**DAY, "start_time": start, "end_time": end}
+
+    response = client.put(url, json={"days": [day]}, headers=headers)
+
+    assert response.status_code == 422
+    assert client.get(url).json() == []
